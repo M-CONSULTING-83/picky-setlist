@@ -378,8 +378,10 @@ function reglagesHTML(){
     <label for="f-me">Sur ce téléphone, je suis…</label><select id="f-me"><option value="">— choisir —</option>${M.map(m=>`<option value="${esc(m.id)}"${m.id===me?' selected':''}>${esc(m.name)}</option>`).join('')}</select>
   </div>
   <div class="card"><h2>Inviter et installer</h2>
-    <p><b>iPhone :</b> ouvre ce lien dans Safari, touche le bouton Partager puis « Sur l’écran d’accueil ».</p>
-    <p><b>Android :</b> ouvre ce lien dans Chrome, touche ⋮ puis « Ajouter à l’écran d’accueil ».</p>
+    <p><b>Android :</b> installe l’application The Picky'z, puis colle le lien du groupe à la première ouverture.</p>
+    <p><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="https://github.com/M-CONSULTING-83/picky-setlist/releases/download/android/ThePickyz.apk">Télécharger l’appli Android</a></p>
+    <p class="mut small">Si le téléphone le demande, autorise l’installation d’applications depuis cette source.</p>
+    <p><b>iPhone :</b> ouvre le lien dans Safari, touche Partager puis « Sur l’écran d’accueil ». L’icône s’ouvre ensuite en plein écran, comme une appli.</p>
     <p>Envoie ce lien aux membres du groupe. Il contient le code secret : ne le publie pas ailleurs.</p><div class="row"><input id="sharelink" readonly value="${esc(shareLink())}"><button class="btn" data-act="copylink" style="flex:none">Copier</button></div>
     <p class="mut small">Pas de compte à créer. Les notes, la setlist et les réglages sont partagés entre tous ceux qui ont le lien.</p>
   </div>`;
@@ -539,6 +541,7 @@ document.addEventListener('change',e=>{
   if(d.band){saveBand(d.band,t.value.trim());if(d.band==='notation')render();return}
   if(d.mem){const m={...S.members[d.mem],[d.f]:t.value.trim()};S.members[d.mem]=m;put('members/'+d.mem,m);applyTheme()}
 });
+window.pickyBack=()=>{if(!$('#modal').hidden){closeModal();return true}if(openId){closeSheet();return true}if(view!=='setlist'){view='setlist';render();return true}return false};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#modal').hidden)closeModal();else if(openId)closeSheet()}});
 $('#mebtn').addEventListener('click',meForm);
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
@@ -547,10 +550,10 @@ $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()})
 let band='';
 function shareLink(){return location.origin+location.pathname+'?g='+band}
 function codeScreen(msg){
-  $('#main').innerHTML=`<div class="card" style="max-width:480px;margin:30px auto"><h2>Bienvenue !</h2><p>Pour ouvrir la setlist, utilise le lien envoyé par ton groupe, ou entre le code du groupe ici.</p>${msg?`<p style="color:#c62828;font-weight:600">${esc(msg)}</p>`:''}<form id="codef"><label for="code">Code du groupe</label><input id="code" autocomplete="off" autocapitalize="none" spellcheck="false"><div class="acts"><button class="btn" type="submit">Ouvrir</button></div></form></div>`;
+  $('#main').innerHTML=`<div class="card" style="max-width:480px;margin:30px auto"><h2>Bienvenue !</h2><p>Pour ouvrir la setlist, colle ici le lien envoyé par ton groupe (ou juste le code qu’il contient).</p>${msg?`<p style="color:#c62828;font-weight:600">${esc(msg)}</p>`:''}<form id="codef"><label for="code">Lien ou code du groupe</label><input id="code" autocomplete="off" autocapitalize="none" spellcheck="false"><div class="acts"><button class="btn" type="submit">Ouvrir</button></div></form></div>`;
   document.querySelector('.tabs').hidden=true;$('#mebtn').hidden=true;
 }
-document.addEventListener('submit',e=>{if(e.target.id!=='codef')return;e.preventDefault();const v=$('#code').value.trim().toLowerCase().replace(/[^a-z0-9]/g,'');if(v.length<16)return codeScreen('Ce code est trop court.');location.href=location.pathname+'?g='+v});
+document.addEventListener('submit',e=>{if(e.target.id!=='codef')return;e.preventDefault();let raw=$('#code').value.trim();const mg=/[?&]g=([a-z0-9]+)/i.exec(raw);if(mg)raw=mg[1];const v=raw.toLowerCase().replace(/[^a-z0-9]/g,'');if(v.length<16)return codeScreen('Ce code est trop court.');location.href=location.pathname+'?g='+v});
 function subscribe(){
   const timer=setTimeout(()=>{if(!S.loaded)note('La setlist met du temps à arriver… Vérifie ta connexion.')},10000);
   api.watch('songs',r=>{S.songs={};r.forEach(x=>S.songs[x.id]=x.data);render()});

@@ -1,0 +1,41 @@
+name: Application Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    name: Fabriquer ThePickyz.apk
+    permissions: { contents: write }
+    env:
+      HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_B64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clé de signature manquante
+        if: env.HAS_KEY != 'true'
+        run: |
+          echo "::error::Ajoutez les secrets ANDROID_KEYSTORE_B64 et ANDROID_KEYSTORE_PASSWORD (Settings > Secrets and variables > Actions), puis relancez."
+          exit 1
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Fabriquer l'APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 -d > "$RUNNER_TEMP/pickyz.jks"
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/pickyz.jks"
+          gradle -p android assembleRelease --no-daemon
+          cp android/app/build/outputs/apk/release/app-release.apk ThePickyz.apk
+      - name: Publier l'APK (page Releases)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete android --yes --cleanup-tag 2>/dev/null || true
+          gh release create android ThePickyz.apk --title "The Picky'z pour Android" --target "${{ github.sha }}" --notes "Application Android de la setlist. Fabriquée le $(date -u +'%d/%m/%Y %H:%M') UTC."
