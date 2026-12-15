@@ -112,6 +112,13 @@ td .m{display:inline-block;min-width:24px}
 .barc small{color:var(--p);font-weight:800;font-size:13px}
 .barc .dup{display:flex;gap:10px}.dup>div{display:flex;flex-direction:column;line-height:1.15}
 .bars{position:relative}.rep{position:absolute;right:-6px;top:-12px;font-weight:800;background:var(--a);color:#1a1300;border-radius:8px;padding:2px 8px;margin-left:8px}
+.drum h4{margin:16px 0 6px;font-size:15px}.drum h4 span{font-weight:400;color:var(--mut);font-size:13px;margin-left:6px}
+.drow{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px;align-items:center;margin-bottom:4px}
+.drow b{font-size:13px}
+.steps{display:grid;grid-template-columns:repeat(var(--g),minmax(0,1fr));gap:6px}.steps span{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}.beat{font-size:11px;color:var(--mut);text-align:left}
+.steps i{cursor:pointer;height:30px;border-radius:5px;background:var(--soft)}
+.steps i.h{background:var(--p)}.steps i.a{background:var(--a);box-shadow:inset 0 0 0 2px var(--p)}
+.dcount{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px;font-size:11px;color:var(--mut)}
 .diags{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px}
 .diags.bass{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
 .dg{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;text-align:center}
@@ -266,6 +273,25 @@ function chordsOf(text){
   return [...seen.values()];
 }
 
+const DRUMS={HH:'Charley',CH:'Charley',OH:'Charley ouvert',SN:'Caisse claire',CC:'Caisse claire',BD:'Grosse caisse',GC:'Grosse caisse',CR:'Crash',RD:'Ride',RI:'Ride',T1:'Tom 1',T2:'Tom 2',FT:'Tom basse',TB:'Tom basse',PE:'Charley pied'};
+function drumHTML(text){
+  const out=[];
+  String(text||'').split('\n').forEach((raw,li)=>{
+    const line=raw.trim();if(!line)return;
+    const h=/^\[([^\]]+)\]\s*(.*)$/.exec(line);
+    if(h){out.push(`<h4>${esc(h[1])}${h[2]?`<span>${esc(h[2])}</span>`:''}</h4><div class="drow"><b></b><div class="steps" style="--g:4">${[1,2,3,4].map(n=>`<div class="beat">${n}</div>`).join('')}</div></div>`);return}
+    const r=/^([A-Za-z0-9]{1,4})\s*:\s*(.+)$/.exec(line);
+    if(r){
+      const steps=r[2].replace(/[|\s]/g,'').split('').slice(0,32);
+      const n=steps.length;
+      out.push(`<div class="drow"><b>${esc(DRUMS[r[1].toUpperCase()]||r[1])}</b><div class="steps" style="--g:${Math.ceil(n/4)}">${Array.from({length:Math.ceil(n/4)},(_,g)=>`<span>${steps.slice(g*4,g*4+4).map((c,k)=>`<i data-dl="${li}" data-ds="${g*4+k}" class="${/[XO]/.test(c)?'a':/[xo]/.test(c)?'h':''}"></i>`).join('')}</span>`).join('')}</div></div>`);
+      return;
+    }
+    out.push(`<p class="small">${esc(line)}</p>`);
+  });
+  return out.join('')||'<p class="mut">Pas encore de grille batterie. Touche « Modifier » pour l’écrire.</p>';
+}
+
 /* ---------- données ---------- */
 const SB_URL='https://cjnfwrnkuieiaqpdvnhn.supabase.co',SB_KEY='sb_publishable_YjpSfzdQFYGkIQaIvJj02w_JT-NT7bp',TBL=SB_URL+'/rest/v1/setlist_kv';
 function sbApi(band){
@@ -401,7 +427,7 @@ document.addEventListener('focusout',()=>{if(dirty)setTimeout(()=>{const a=docum
 const metro={on:false,t:null,ctx:null,n:0,taps:[]};
 function sheetHTML(s){
   const M=members(),ch=chordsOf(s.grid);
-  const instNotes=inst==='basse'?s.bassNotes:s.guitarNotes;
+  const instNotes=inst==='basse'?s.bassNotes:inst==='guitare'?s.guitarNotes:'';const dr=inst==='batterie';
   return `<div class="shtop"><div class="in">
     <div class="row" style="justify-content:space-between"><button class="chip" data-act="close">← Setlist</button><button class="chip" data-act="edit">Modifier</button></div>
     <h2>${esc(s.title||'Sans titre')}</h2><p>${esc(s.artist||'')}${s.key?' · Tonalité '+esc(s.key):''}</p></div></div>
@@ -413,9 +439,10 @@ function sheetHTML(s){
       <p class="mut small" style="margin:8px 0 0">Sur iPhone, le clic du métronome est muet si le téléphone est en mode silencieux.</p></div>
     <div class="card"><h3 style="margin-top:0">Mon niveau</h3>${S.members[me]?starsHTML(s.id,me,rating(s.id,me)):'<button class="pick" data-act="me">Choisis ton nom pour noter</button>'}
       <h3>Le groupe · moyenne ${f1(avg(s.id))}</h3><div class="ratings">${M.map(m=>{const v=rating(s.id,m.id);return `<span>${esc(m.name)} : <b>${v?'★'.repeat(v):'pas noté'}</b></span>`}).join('')}</div></div>
-    <div class="seg" role="tablist"><button data-inst="guitare" class="${inst==='guitare'?'on':''}">Guitare</button><button data-inst="basse" class="${inst==='basse'?'on':''}">Basse</button></div>
-    <div class="card grid"><h3 style="margin-top:0">Grille d’accords${inst==='basse'?' · note de basse en rouge':''}</h3>${gridHTML(s.grid)}</div>
-    ${ch.length?`<div class="card"><h3 style="margin-top:0">${inst==='basse'?'Sur le manche de basse (R = fondamentale)':'Positions à la guitare'}</h3><div class="diags ${inst==='basse'?'bass':''}">${ch.map(c=>`<div class="dg"><b>${esc(cname(c))}</b>${inst==='basse'?bassSVG(c)+(c.bass!=null?`<small>basse jouée : ${esc(bassName(c))}</small>`:''):guitarSVG(c)}</div>`).join('')}</div></div>`:''}
+    <div class="seg" role="tablist"><button data-inst="guitare" class="${inst==='guitare'?'on':''}">Guitare</button><button data-inst="basse" class="${inst==='basse'?'on':''}">Basse</button><button data-inst="batterie" class="${dr?'on':''}">Batterie</button></div>
+    ${dr?`<div class="card drum"><h3 style="margin-top:0">Grille batterie</h3><p class="mut small" style="margin:0">Une case = une double-croche (16 par mesure). Rouge = coup, jaune = accent. Touche une case pour la changer.</p>${drumHTML(s.drums)}</div>`:''}
+    <div class="card grid"><h3 style="margin-top:0">${dr?'Structure du morceau':'Grille d’accords'}${inst==='basse'?' · note de basse en rouge':''}</h3>${gridHTML(s.grid)}</div>
+    ${ch.length&&!dr?`<div class="card"><h3 style="margin-top:0">${inst==='basse'?'Sur le manche de basse (R = fondamentale)':'Positions à la guitare'}</h3><div class="diags ${inst==='basse'?'bass':''}">${ch.map(c=>`<div class="dg"><b>${esc(cname(c))}</b>${inst==='basse'?bassSVG(c)+(c.bass!=null?`<small>basse jouée : ${esc(bassName(c))}</small>`:''):guitarSVG(c)}</div>`).join('')}</div></div>`:''}
     ${instNotes?`<div class="card"><h3 style="margin-top:0">${inst==='basse'?'Notes / tablature basse':'Notes / tablature guitare'}</h3><pre class="tab">${esc(instNotes)}</pre></div>`:''}
     ${s.notes?`<div class="card"><h3 style="margin-top:0">Notes pour tout le groupe</h3><pre>${esc(s.notes)}</pre></div>`:''}
     <div class="row" style="justify-content:space-between"><div class="row" style="flex:none"><button class="btn ghost" data-act="up" style="flex:none">↑ Monter</button><button class="btn ghost" data-act="down" style="flex:none">↓ Descendre</button></div><button class="btn danger" data-act="delsong" style="flex:none">Supprimer</button></div>
@@ -454,6 +481,8 @@ function songForm(id){
     <details><summary>Comment écrire la grille ?</summary><p class="small">Une mesure = un accord, séparés par des espaces ou des barres « | ».<br>[Couplet] ou Couplet: = titre de partie.<br>Deux accords dans une mesure : Am_G. Mesure répétée : %. Répétition de la ligne : x2.<br>Notation anglaise (Am, F#m, Bb7, C/G) ou française (Lam, Fa#m, Sib7, Do/Sol).</p></details>
     <label for="s-gn">Notes / tablature guitare (facultatif)</label><textarea id="s-gn" name="guitarNotes" style="min-height:90px">${esc(s.guitarNotes||'')}</textarea>
     <label for="s-bn">Notes / tablature basse (facultatif)</label><textarea id="s-bn" name="bassNotes" style="min-height:90px">${esc(s.bassNotes||'')}</textarea>
+    <label for="s-d">Grille batterie (facultatif)</label><textarea id="s-d" name="drums" style="min-height:120px" placeholder="[Couplet] Rock binaire&#10;HH: x-x-x-x-x-x-x-x-&#10;SN: ----o-------o---&#10;BD: o-------o-o-----">${esc(s.drums||'')}</textarea>
+    <details><summary>Comment écrire la batterie ?</summary><p class="small">[Couplet] titre de partie, suivi si tu veux du style (ex. Rock binaire).<br>Une ligne par élément : HH (charley), OH (charley ouvert), SN (caisse claire), BD (grosse caisse), CR (crash), RD (ride), T1, T2, FT (toms).<br>16 cases par mesure : x = coup, X = accent, - = silence.</p></details>
     <label for="s-n">Notes pour tout le groupe (facultatif)</label><textarea id="s-n" name="notes" style="min-height:70px;font-family:inherit">${esc(s.notes||'')}</textarea>
     <div class="acts"><button type="button" class="btn ghost" data-act="cancel">Annuler</button><button class="btn" type="submit">Enregistrer</button></div></form>`);
 }
@@ -493,6 +522,9 @@ function readLogo(file){
 }
 
 document.addEventListener('click',e=>{
+  const st=e.target.closest('[data-dl]');
+  if(st&&openId&&S.songs[openId]){const L=String(S.songs[openId].drums||'').split('\n'),li=+st.dataset.dl,si=+st.dataset.ds,m=/^(\s*[A-Za-z0-9]{1,4}\s*:\s*)(.*)$/.exec(L[li]||'');
+    if(m){const cs=m[2].replace(/[|\s]/g,'').split('');const c=cs[si]||'-';cs[si]=c==='-'||c==='.'?'x':/[xo]/.test(c)?'X':'-';L[li]=m[1].trimEnd()+' '+cs.join('');const nd={...S.songs[openId],drums:L.join('\n')};S.songs[openId]=nd;put('songs/'+openId,nd);renderSheet()}return}
   const t=e.target.closest('button,[data-open]');if(!t)return;
   const d=t.dataset;
   if(d.view){view=d.view;render();window.scrollTo(0,0);return}
@@ -526,7 +558,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('submit',e=>{
   if(e.target.id!=='sf')return;e.preventDefault();
   const f=new FormData(e.target),id=e.target.dataset.id||uid(),old=S.songs[id]||{};
-  const d={...old};for(const k of['title','artist','key','grid','guitarNotes','bassNotes','notes'])d[k]=String(f.get(k)||'').trim();
+  const d={...old};for(const k of['title','artist','key','grid','guitarNotes','bassNotes','drums','notes'])d[k]=String(f.get(k)||'').trim();
   const b=parseInt(f.get('bpm'),10);d.bpm=b>0?b:null;
   if(!d.title)return;
   if(old.order==null)d.order=Math.max(0,...songs().map(s=>s.order||0))+1;
