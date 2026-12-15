@@ -13,11 +13,13 @@ jobs:
     permissions: { contents: write }
     env:
       HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_B64 != '' }}
+      DIAG: "secret_b64=${{ secrets.ANDROID_KEYSTORE_B64 != '' }} secret_pw=${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }} var_b64=${{ vars.ANDROID_KEYSTORE_B64 != '' }} var_pw=${{ vars.ANDROID_KEYSTORE_PASSWORD != '' }}"
     steps:
       - uses: actions/checkout@v4
       - name: Clé de signature manquante
         if: env.HAS_KEY != 'true'
         run: |
+          echo "Diagnostic : $DIAG"
           echo "::error::Ajoutez les secrets ANDROID_KEYSTORE_B64 et ANDROID_KEYSTORE_PASSWORD (Settings > Secrets and variables > Actions), puis relancez."
           exit 1
       - uses: actions/setup-java@v4
