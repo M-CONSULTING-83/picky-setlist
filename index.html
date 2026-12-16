@@ -45,9 +45,9 @@ textarea{min-height:140px;font-family:ui-monospace,Menlo,monospace;font-size:15p
 .btn{border:0;border-radius:12px;padding:10px 16px;min-height:44px;font-weight:800;background:var(--p);color:var(--on)}
 .btn.ghost{background:var(--soft);color:var(--ink)}
 .btn.danger{background:#c62828;color:#fff}
-.song{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:14px;margin-bottom:10px;border:1px solid var(--line);cursor:pointer}
+.song{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:14px;margin-bottom:10px;border:1px solid var(--line);cursor:pointer}
 .song:hover{border-color:var(--p)}
-.num{font-family:Anton,sans-serif;font-size:24px;color:var(--p);text-align:center}
+.num{font-family:Anton,sans-serif;font-size:24px;color:var(--p);text-align:center;background:var(--soft);border:0;border-radius:10px;min-height:44px;min-width:40px;padding:0 4px}
 .song h3{margin:0;font-size:18px;line-height:1.2}
 .song p{margin:2px 0 6px;color:var(--mut);font-size:14px}
 .bpm{font-weight:800;color:var(--ink)}
@@ -61,7 +61,7 @@ textarea{min-height:140px;font-family:ui-monospace,Menlo,monospace;font-size:15p
 .avg{font-size:13px;color:var(--mut)}
 .avg b{color:var(--ink);font-size:15px}
 .pick{font-size:13px;color:var(--p);font-weight:800;background:none;border:0;min-height:44px}
-@media(max-width:560px){.song{grid-template-columns:28px minmax(0,1fr)}.rate{grid-column:2;text-align:left;display:flex;align-items:center;gap:10px;flex-wrap:wrap}}
+@media(max-width:560px){.song{grid-template-columns:44px minmax(0,1fr)}.rate{grid-column:2;text-align:left;display:flex;align-items:center;gap:10px;flex-wrap:wrap}}
 .empty{text-align:center;padding:40px 16px;color:var(--mut)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
 .card h2{margin:0 0 10px;font-size:26px;line-height:1.1}
@@ -362,15 +362,16 @@ function setlistHTML(){
   const byOrder=(a,b)=>(a.order||0)-(b.order||0);
   if(sortBy==='avg')L.sort((a,b)=>(avg(a.id)||9)-(avg(b.id)||9)||byOrder(a,b));
   else if(sortBy==='mine')L.sort((a,b)=>(rating(a.id,me)||0)-(rating(b.id,me)||0)||byOrder(a,b));
+  else if(sortBy==='random'){if(shuf.length!==songs().length||songs().some(s=>!shuf.includes(s.id)))reshuffle();L.sort((a,b)=>shuf.indexOf(a.id)-shuf.indexOf(b.id))}
   else if(sortBy==='title')L.sort((a,b)=>String(a.title).localeCompare(String(b.title),'fr'));
   else L.sort(byOrder);
   const pos={};songs().sort(byOrder).forEach((s,i)=>pos[s.id]=i+1);
-  const tools=`<div class="bar-tools"><input id="q" type="search" placeholder="Chercher un titre…" value="${esc(query)}"><select id="sort" aria-label="Trier">${[['order','Ordre du concert'],['avg','Moyenne du groupe (faible d’abord)'],['mine','Ma note (faible d’abord)'],['title','Titre A → Z']].map(([v,t])=>`<option value="${v}"${v===sortBy?' selected':''}>${t}</option>`).join('')}</select><button class="btn" data-act="add">+ Ajouter un titre</button></div>`;
+  const tools=`<div class="bar-tools"><input id="q" type="search" placeholder="Chercher un titre…" value="${esc(query)}"><select id="sort" aria-label="Trier">${[['order','Ordre du concert'],['avg','Moyenne du groupe (faible d’abord)'],['mine','Ma note (faible d’abord)'],['title','Titre A → Z'],['random','Ordre aléatoire']].map(([v,t])=>`<option value="${v}"${v===sortBy?' selected':''}>${t}</option>`).join('')}</select>${sortBy==='random'?'<button class="btn ghost" data-act="shuffle">Mélanger à nouveau</button>':''}<button class="btn" data-act="add">+ Ajouter un titre</button></div>`;
   if(!S.loaded)return tools+'<p class="empty">Chargement de la setlist…</p>';
   if(!L.length)return tools+`<div class="empty"><p>${q?'Aucun titre ne correspond.':'La setlist est vide.'}</p>${q?'':'<button class="btn" data-act="add">Ajouter le premier titre</button>'}</div>`;
   const mine=S.members[me];
   return tools+L.map(s=>`<article class="song" data-open="${esc(s.id)}">
-    <div class="num">${pos[s.id]}</div>
+    <button class="num" data-pos="${esc(s.id)}" aria-label="Changer la place de ${esc(s.title)}" title="Changer la place">${pos[s.id]}</button>
     <div><h3>${esc(s.title||'Sans titre')}</h3><p>${esc(s.artist||'')}${s.artist?' · ':''}<span class="bpm">${s.bpm?esc(s.bpm)+' BPM':'tempo ?'}</span>${s.key?' · '+esc(s.key):''}</p>${whoHTML(s.id)}</div>
     <div class="rate">${mine?starsHTML(s.id,me,rating(s.id,me)):'<button class="pick" data-act="me">Choisis ton nom pour noter</button>'}<div class="avg">Moyenne <b>${f1(avg(s.id))}</b></div></div>
   </article>`).join('');
@@ -445,7 +446,7 @@ function sheetHTML(s){
     ${ch.length&&!dr?`<div class="card"><h3 style="margin-top:0">${inst==='basse'?'Sur le manche de basse (R = fondamentale)':'Positions à la guitare'}</h3><div class="diags ${inst==='basse'?'bass':''}">${ch.map(c=>`<div class="dg"><b>${esc(cname(c))}</b>${inst==='basse'?bassSVG(c)+(c.bass!=null?`<small>basse jouée : ${esc(bassName(c))}</small>`:''):guitarSVG(c)}</div>`).join('')}</div></div>`:''}
     ${instNotes?`<div class="card"><h3 style="margin-top:0">${inst==='basse'?'Notes / tablature basse':'Notes / tablature guitare'}</h3><pre class="tab">${esc(instNotes)}</pre></div>`:''}
     ${s.notes?`<div class="card"><h3 style="margin-top:0">Notes pour tout le groupe</h3><pre>${esc(s.notes)}</pre></div>`:''}
-    <div class="row" style="justify-content:space-between"><div class="row" style="flex:none"><button class="btn ghost" data-act="up" style="flex:none">↑ Monter</button><button class="btn ghost" data-act="down" style="flex:none">↓ Descendre</button></div><button class="btn danger" data-act="delsong" style="flex:none">Supprimer</button></div>
+    <div class="row" style="justify-content:space-between"><div class="row" style="flex:none"><button class="btn ghost" data-pos="${esc(s.id)}" style="flex:none">Place n° ${sorted().findIndex(x=>x.id===s.id)+1} · changer</button><button class="btn ghost" data-act="up" style="flex:none" aria-label="Monter">↑</button><button class="btn ghost" data-act="down" style="flex:none" aria-label="Descendre">↓</button></div><button class="btn danger" data-act="delsong" style="flex:none">Supprimer</button></div>
   </div>`;
 }
 function renderSheet(){
@@ -502,14 +503,24 @@ function rate(sid,v){
   render();
 }
 function sorted(){return songs().sort((a,b)=>(a.order||0)-(b.order||0))}
-function move(id,dir){
-  const L=sorted();const i=L.findIndex(s=>s.id===id),j=i+dir;if(i<0||j<0||j>=L.length)return;
-  // renumérote si besoin pour éviter les doublons
+// Place un titre à la position voulue (1 = premier) et décale les autres
+function moveTo(id,to){
+  const L=sorted();const i=L.findIndex(s=>s.id===id);if(i<0)return;
+  to=Math.max(1,Math.min(L.length,Math.round(+to)||1))-1;if(to===i)return;
+  const [x]=L.splice(i,1);L.splice(to,0,x);
   L.forEach((s,k)=>{if(s.order!==k+1){const {id:_,...d}=s;d.order=k+1;S.songs[s.id]=d;put('songs/'+s.id,d)}});
-  const A=S.songs[L[i].id],B=S.songs[L[j].id];
-  const a={...A,order:j+1},b={...B,order:i+1};S.songs[L[i].id]=a;S.songs[L[j].id]=b;
-  put('songs/'+L[i].id,a);put('songs/'+L[j].id,b);render();
+  render();
 }
+function move(id,dir){const L=sorted();const i=L.findIndex(s=>s.id===id);if(i>=0)moveTo(id,i+1+dir)}
+function posForm(id){
+  const L=sorted(),i=L.findIndex(s=>s.id===id),s=S.songs[id];if(i<0)return;
+  modal(`<form id="pf" data-id="${esc(id)}"><h2>Place dans le concert</h2><p>${esc(s.title||'')} est actuellement en <b>${i+1}</b>. Les autres titres se décalent automatiquement.</p>
+    <label for="p-n">Nouvelle place (1 à ${L.length})</label><input id="p-n" type="number" inputmode="numeric" min="1" max="${L.length}" value="${i+1}">
+    <div class="acts"><button type="button" class="btn ghost" data-act="cancel">Annuler</button><button class="btn" type="submit">Déplacer</button></div></form>`);
+  const n=$('#p-n');n.select();
+}
+let shuf=[];
+function reshuffle(){shuf=songs().map(s=>s.id);for(let i=shuf.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuf[i],shuf[j]]=[shuf[j],shuf[i]]}}
 function saveBand(k,v){const d={...S.band,[k]:v};S.band=d;put('config/band',d);applyTheme()}
 function readLogo(file){
   if(!file||!/^image\//.test(file.type))return;
@@ -530,6 +541,7 @@ document.addEventListener('click',e=>{
   if(d.view){view=d.view;render();window.scrollTo(0,0);return}
   if(d.rate){e.stopPropagation();rate(d.rate,+d.v);return}
   if(d.inst){inst=d.inst;ls('picky.inst',inst);renderSheet();return}
+  if(d.pos){e.stopPropagation();posForm(d.pos);return}
   if(d.setme){me=d.setme;ls('picky.me.'+band,me);closeModal();render();return}
   if(d.preset){const [p,a]=d.preset.split('|');const nb={...S.band,primary:p,accent:a};S.band=nb;put('config/band',nb);render();return}
   if(d.delmem){const m=S.members[d.delmem];ask(`Retirer ${m?m.name:'ce membre'} du groupe ? Ses notes seront effacées.`,()=>{const id=d.delmem;delete S.members[id];del('members/'+id);for(const k of Object.keys(S.ratings))if(k.endsWith('__'+id)){delete S.ratings[k];del('ratings/'+k)}if(me===id){me='';ls('picky.me.'+band,null)}render()},'Retirer');return}
@@ -537,6 +549,7 @@ document.addEventListener('click',e=>{
   const s=openId&&S.songs[openId];
   switch(d.act){
     case 'add':songForm(null);break;
+    case 'shuffle':reshuffle();render();break;
     case 'me':meForm();break;
     case 'cancel':closeModal();break;
     case 'yes':{const f=onYes;onYes=null;closeModal();if(f)f();break}
@@ -556,6 +569,7 @@ document.addEventListener('click',e=>{
   if(d.usebpm&&s){const nd={...S.songs[openId],bpm:+d.usebpm};S.songs[openId]=nd;stopMetro();put('songs/'+openId,nd);render()}
 });
 document.addEventListener('submit',e=>{
+  if(e.target.id==='pf'){e.preventDefault();const id=e.target.dataset.id,v=$('#p-n').value;closeModal();moveTo(id,v);return}
   if(e.target.id!=='sf')return;e.preventDefault();
   const f=new FormData(e.target),id=e.target.dataset.id||uid(),old=S.songs[id]||{};
   const d={...old};for(const k of['title','artist','key','grid','guitarNotes','bassNotes','drums','notes'])d[k]=String(f.get(k)||'').trim();
@@ -567,7 +581,7 @@ document.addEventListener('submit',e=>{
 document.addEventListener('input',e=>{if(e.target.id==='q'){query=e.target.value;render()}});
 document.addEventListener('change',e=>{
   const t=e.target,d=t.dataset;
-  if(t.id==='sort'){sortBy=t.value;ls('picky.sort',sortBy);render();return}
+  if(t.id==='sort'){sortBy=t.value;if(sortBy==='random')reshuffle();ls('picky.sort',sortBy);render();return}
   if(t.id==='f-me'){me=t.value;ls('picky.me.'+band,me||null);applyTheme();return}
   if(t.id==='f-logo'){readLogo(t.files[0]);return}
   if(d.band){saveBand(d.band,t.value.trim());if(d.band==='notation')render();return}
