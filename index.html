@@ -161,6 +161,14 @@ summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--p);min-height:
 .hist{font-size:12px;color:var(--mut)}
 .lyr{white-space:pre-wrap;font:18px/1.6 Figtree,system-ui,sans-serif;background:none;border:0;padding:0}
 .durf{display:flex;align-items:center;gap:4px}.durf input{width:3.2em;text-align:center}.durf span{color:var(--mut);font-size:13px}
+.cal .calh{display:flex;align-items:center;justify-content:space-between}.cal .calh h2{margin:0;text-transform:capitalize;font-size:20px}.cal .calh .chip{min-height:40px;padding:4px 14px;font-size:18px}
+.calg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:10px}.calg .wd{text-align:center;font-size:12px;color:var(--mut);font-weight:700}
+.cd{position:relative;min-height:52px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);padding:3px 2px;display:flex;flex-direction:column;align-items:center;gap:1px;font:inherit;cursor:pointer}
+.cd.empty{border:0;background:none}.cd b{font-size:14px}.cd small{font-size:9px;line-height:1.1;color:#fff;background:#d93f3f;border-radius:4px;padding:1px 2px;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cd.busy{background:color-mix(in srgb,#d93f3f 12%,var(--card));border-color:#d93f3f}.cd.mine{box-shadow:inset 0 0 0 2px #d93f3f}.cd.today{border:2px solid var(--p)}.cd.past{opacity:.45}
+.cd .evm{position:absolute;top:2px;right:3px;font-style:normal;font-size:11px;color:var(--p)}.cd .evm.c{color:var(--a)}
+.dayl{list-style:none;padding:0;margin:8px 0}.dayl li{padding:6px 10px;border-radius:8px;margin-bottom:4px}.dayl li.ok{background:color-mix(in srgb,#2e9d5b 14%,transparent)}.dayl li.no{background:color-mix(in srgb,#d93f3f 16%,transparent)}
+.warnb{color:#d93f3f;font-weight:700;margin:2px 0}
 .up{color:#2e9d5b;font-weight:800}.down{color:#d93f3f;font-weight:800}
 /* mode scène */
 #stage{position:fixed;inset:0;z-index:40;background:#000;color:#fff;overflow-y:auto;--ink:#fff;--mut:#bbb;--card:#111;--line:#333;--soft:#222;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
@@ -208,7 +216,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const S={songs:{},members:{},ratings:{},band:{},logo:'',events:{},avail:{},memos:{},loaded:false};
+const S={songs:{},members:{},ratings:{},band:{},logo:'',events:{},avail:{},memos:{},blocks:{},loaded:false};
 let api=null,view='setlist',openId=null,sortBy=ls('picky.sort')||'order',query='',inst=ls('picky.inst')||'guitare',me='',dirty=false;
 
 /* ---------- musique ---------- */
@@ -501,7 +509,7 @@ function reglagesHTML(){
     <p><b>iPhone :</b> ouvre le lien dans Safari, touche Partager puis « Sur l’écran d’accueil ». L’icône s’ouvre ensuite en plein écran, comme une appli.</p>
     <p>Envoie ce lien aux membres du groupe. Il contient le code secret : ne le publie pas ailleurs.</p><div class="row"><input id="sharelink" readonly value="${esc(shareLink())}"><button class="btn" data-act="copylink" style="flex:none">Copier</button></div>
     <p class="mut small">Pas de compte à créer. Les notes, la setlist et les réglages sont partagés entre tous ceux qui ont le lien.</p>
-  </div><p class="mut small" style="text-align:center">Version de l’appli : 16 déc. (durée min + s)</p>`;
+  </div><p class="mut small" style="text-align:center">Version de l’appli : 16 déc. (calendrier des dispos)</p>`;
 }
 function render(){
   const a=document.activeElement;
@@ -526,7 +534,7 @@ function evCard(e){
   const pr=e.type==='repete'?priorities(ids.length?ids:null).slice(0,5):[];
   return `<div class="card ev ${e.type==='concert'?'concert':''}">
     <span class="badge">${e.type==='concert'?'Concert':'Répète'}</span><span class="mut small">${esc(fdate(e.date))}${e.time?' · '+esc(e.time):''}</span>
-    <h3>${esc(e.place||(e.type==='concert'?'Concert':'Répétition'))}</h3>${e.note?`<p class="small" style="margin:2px 0">${esc(e.note)}</p>`:''}
+    <h3>${esc(e.place||(e.type==='concert'?'Concert':'Répétition'))}</h3>${(()=>{const B=blockedOn(e.date);return B.length?`<p class="small warnb">⚠ Pris ce jour-là : ${B.map(x=>esc(x.m.name)+(x.why?' ('+esc(x.why)+')':'')).join(', ')}</p>`:''})()}${e.note?`<p class="small" style="margin:2px 0">${esc(e.note)}</p>`:''}
     ${S.members[me]?`<div class="dispo">${Object.entries(AV).map(([k,t])=>`<button data-av="${esc(e.id)}" data-st="${k}" class="${k}${mine===k?' on':''}">${t}</button>`).join('')}</div>`:'<button class="pick" data-act="me">Choisis ton nom pour donner ta dispo</button>'}
     <div>${M.map(m=>{const st=avail(e.id,m.id);return `<span class="av ${st||'x'}">${esc(m.name)} : ${st?AV[st]:'?'}</span>`}).join('')}</div>
     <p class="small mut" style="margin:4px 0">${cnt('oui')} présent${cnt('oui')>1?'s':''} · ${cnt('peut')} peut-être · ${cnt('non')} absent${cnt('non')>1?'s':''}</p>
@@ -538,11 +546,37 @@ function evCard(e){
 function agendaHTML(){
   const E=events(),t=today(),up=E.filter(e=>(e.date||'')>=t),past=E.filter(e=>(e.date||'')<t).reverse();
   return `<div class="bar-tools"><button class="btn" data-act="addev">+ Répète ou concert</button></div>
+  ${calHTML()}
   ${up.length?up.map(evCard).join(''):'<div class="empty"><p>Aucune répète ni concert à venir.</p></div>'}
   ${past.length?`<details><summary>Événements passés (${past.length})</summary>${past.map(evCard).join('')}</details>`:''}`;
 }
-function evForm(id){
-  const e=id?S.events[id]||{}:{type:'repete',date:today(),songs:[]},sel=new Set(e.songs||[]);
+let calM=today().slice(0,7);
+const isoD=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function blockedOn(iso){return members().filter(m=>((S.blocks[m.id]||{}).days||{})[iso]!=null).map(m=>({m,why:S.blocks[m.id].days[iso]}))}
+function calHTML(){
+  const [y,mo]=calM.split('-').map(Number),first=new Date(y,mo-1,1),n=new Date(y,mo,0).getDate(),off=(first.getDay()+6)%7,t=today();
+  const evBy={};events().forEach(e=>{(evBy[e.date]=evBy[e.date]||[]).push(e)});
+  let cells='';for(let i=0;i<off;i++)cells+='<span class="cd empty"></span>';
+  for(let d=1;d<=n;d++){const iso=calM+'-'+String(d).padStart(2,'0'),B=blockedOn(iso),E=evBy[iso]||[],mineB=B.some(x=>x.m.id===me);
+    cells+=`<button class="cd${iso<t?' past':''}${iso===t?' today':''}${B.length?' busy':''}${mineB?' mine':''}" data-day="${iso}" aria-label="${esc(fdate(iso))}${B.length?', '+B.length+' pris':''}"><b>${d}</b>${E.length?`<i class="evm ${E.some(e=>e.type==='concert')?'c':''}">${E.some(e=>e.type==='concert')?'★':'♪'}</i>`:''}${B.length?`<small>${B.map(x=>esc((x.m.name||'?').slice(0,2))).join(' ')}</small>`:''}</button>`}
+  const mn=first.toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+  return `<div class="card cal"><div class="calh"><button class="chip" data-cal="-1" aria-label="Mois précédent">‹</button><h2>${esc(mn)}</h2><button class="chip" data-cal="1" aria-label="Mois suivant">›</button></div>
+    <div class="calg">${['L','M','M','J','V','S','D'].map(x=>`<span class="wd">${x}</span>`).join('')}${cells}</div>
+    <p class="mut small" style="margin:8px 0 0">Touche un jour pour voir qui est libre ou bloquer une date. En rouge : au moins un membre est pris (initiales). ♪ répète · ★ concert.</p></div>`}
+function dayForm(iso){
+  const B=blockedOn(iso),M=members(),E=events().filter(e=>e.date===iso),myWhy=((S.blocks[me]||{}).days||{})[iso];
+  modal(`<form id="bf" data-day="${iso}"><h2 style="text-transform:capitalize">${esc(fdate(iso))}</h2>
+    ${E.map(e=>`<p class="small"><b>${e.type==='concert'?'★ Concert':'♪ Répète'}</b> ${esc(e.place||'')}${e.time?' · '+esc(e.time):''}</p>`).join('')}
+    <ul class="dayl">${M.map(m=>{const b=B.find(x=>x.m.id===m.id);return `<li class="${b?'no':'ok'}"><b>${esc(m.name||'?')}</b> ${b?'pris'+(b.why?' : '+esc(b.why):''):'libre'}</li>`}).join('')}</ul>
+    <p class="small"><b>${B.length?B.length+' membre'+(B.length>1?'s':'')+' pris ce jour-là.':'Tout le monde est libre ce jour-là.'}</b></p>
+    ${S.members[me]?`<h3>Moi (${esc(S.members[me].name||'')})</h3>
+    ${myWhy!=null?`<p class="small">Tu as bloqué ce jour${myWhy?' : '+esc(myWhy):''}.</p><div class="acts" style="justify-content:flex-start"><button type="button" class="btn ghost" data-act="unblock" data-day="${iso}">Je suis libre finalement</button></div>`:
+    `<label for="b-why">Raison (facultatif)</label><input id="b-why" maxlength="60" placeholder="ex. mariage, vacances, travail">
+     <label for="b-to">Jusqu’au (pour bloquer plusieurs jours)</label><input id="b-to" type="date" min="${iso}" value="${iso}">`}`:'<p><button type="button" class="pick" data-act="me">Choisis ton nom pour bloquer tes dates</button></p>'}
+    <div class="acts"><button type="button" class="btn ghost" data-act="evday" data-day="${iso}" style="margin-right:auto">+ Répète / concert ce jour</button><button type="button" class="btn ghost" data-act="cancel">Fermer</button>${S.members[me]&&myWhy==null?'<button class="btn danger" type="submit">Je suis pris</button>':''}</div></form>`)}
+function saveBlocks(days){const lim=isoD(new Date(Date.now()-60*864e5));Object.keys(days).forEach(k=>{if(k<lim)delete days[k]});const d={days};S.blocks[me]=d;put('blocks/'+me,d);render()}
+function evForm(id,date){
+  const e=id?S.events[id]||{}:{type:'repete',date:date||today(),songs:[]},sel=new Set(e.songs||[]);
   modal(`<form id="ef" data-id="${esc(id||'')}"><h2>${id?'Modifier':'Nouvelle date'}</h2>
     <label for="e-ty">Type</label><select id="e-ty" name="type"><option value="repete"${e.type!=='concert'?' selected':''}>Répète</option><option value="concert"${e.type==='concert'?' selected':''}>Concert</option></select>
     <div class="row"><div><label for="e-da">Date</label><input id="e-da" name="date" type="date" required value="${esc(e.date||'')}"></div><div><label for="e-ti">Heure</label><input id="e-ti" name="time" type="time" value="${esc(e.time||'')}"></div></div>
@@ -713,6 +747,8 @@ document.addEventListener('click',e=>{
   const d=t.dataset;
   if(d.view){view=d.view;render();window.scrollTo(0,0);return}
   if(d.rate){e.stopPropagation();rate(d.rate,+d.v);return}
+  if(d.cal){const [y,m]=calM.split('-').map(Number);const n=new Date(y,m-1+(+d.cal),1);calM=isoD(n).slice(0,7);render();return}
+  if(d.day&&!d.act){dayForm(d.day);return}
   if(d.dsec){drumPartForm(+d.dsec);return}
   if(d.inst){inst=d.inst;ls('picky.inst',inst);renderSheet();return}
   if(d.pos){e.stopPropagation();posForm(d.pos);return}
@@ -728,6 +764,8 @@ document.addEventListener('click',e=>{
   switch(d.act){
     case 'add':songForm(null);break;
     case 'addev':evForm(null);break;
+    case 'evday':closeModal();evForm(null,d.day);break;
+    case 'unblock':{const days={...((S.blocks[me]||{}).days||{})};delete days[d.day];closeModal();saveBlocks(days)}break;
     case 'stage':openStage(lastList.length?lastList:sorted().map(x=>x.id),0);break;
     case 'stageclose':closeStage();break;
     case 'stagelyr':stageLyr=!stageLyr;ls('picky.stagelyr',stageLyr?'1':'0');renderStage();break;
@@ -764,6 +802,9 @@ document.addEventListener('submit',e=>{
     const d={...old,type:f.get('type')==='concert'?'concert':'repete',date:String(f.get('date')||''),time:String(f.get('time')||''),place:String(f.get('place')||'').trim(),note:String(f.get('note')||'').trim()};
     const chosen=new Set(f.getAll('songs'));d.songs=sorted().map(s=>s.id).filter(x=>chosen.has(x));if(!d.date)return;
     S.events[id]=d;put('events/'+id,d);closeModal();view='agenda';render();return}
+  if(e.target.id==='bf'){e.preventDefault();if(!S.members[me])return;const from=e.target.dataset.day,to=($('#b-to')&&$('#b-to').value)||from,why=($('#b-why')&&$('#b-why').value.trim())||'';
+    const days={...((S.blocks[me]||{}).days||{})};const a=new Date(from+'T12:00'),b=new Date((to<from?from:to)+'T12:00');let k=0;
+    for(let x=new Date(a);x<=b&&k<120;x.setDate(x.getDate()+1),k++)days[isoD(x)]=why;closeModal();saveBlocks(days);return}
   if(e.target.id==='df'){e.preventDefault();if(!openId||!S.songs[openId])return;const secs=parseDrums(S.songs[openId].drums),i=+e.target.dataset.sec||0;
     const len=+$('#d-len').value===32?32:16,want=new Set([...e.target.querySelectorAll('[name=di]:checked')].map(x=>x.value));
     const cp=$('#d-cp')&&$('#d-cp').value?secs[+$('#d-cp').value]:null;const base=i?secs[i]:(cp?JSON.parse(JSON.stringify(cp)):{rows:[],extra:[]});
@@ -809,6 +850,7 @@ function subscribe(){
   api.watch('members',r=>{S.members={};r.forEach(x=>S.members[x.id]=x.data);render()});
   api.watch('ratings',r=>{S.ratings={};r.forEach(x=>S.ratings[x.id]=x.data);render()});
   api.watch('events',r=>{S.events={};r.forEach(x=>S.events[x.id]=x.data);render()});
+  api.watch('blocks',r=>{S.blocks={};r.forEach(x=>S.blocks[x.id]=x.data);render()});
   api.watch('avail',r=>{S.avail={};r.forEach(x=>S.avail[x.id]=x.data);render()});
   api.watch('memos',r=>{S.memos={};r.forEach(x=>{if(x.data&&x.data.member===me)S.memos[x.id]=x.data});render()});
   api.watch('config',r=>{S.band={};S.logo='';S.shuffle=null;r.forEach(x=>{if(x.id==='band')S.band=x.data||{};if(x.id==='logo')S.logo=(x.data&&x.data.data)||'';if(x.id==='shuffle')S.shuffle=x.data});render()});
