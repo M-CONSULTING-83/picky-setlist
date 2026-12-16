@@ -112,7 +112,7 @@ td .m{display:inline-block;min-width:24px}
 .barc small{color:var(--p);font-weight:800;font-size:13px}
 .barc .dup{display:flex;gap:10px}.dup>div{display:flex;flex-direction:column;line-height:1.15}
 .bars{position:relative}.rep{position:absolute;right:-6px;top:-12px;font-weight:800;background:var(--a);color:#1a1300;border-radius:8px;padding:2px 8px;margin-left:8px}
-.drum h4{margin:16px 0 6px;font-size:15px}.drum h4 span{font-weight:400;color:var(--mut);font-size:13px;margin-left:6px}
+.drum h4{margin:16px 0 6px;font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.drum h4 .dedit{margin-left:auto;font-size:12px;padding:4px 10px;min-height:32px}.drum h4 span{font-weight:400;color:var(--mut);font-size:13px;margin-left:6px}
 .drow{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px;align-items:center;margin-bottom:4px}
 .drow b{font-size:13px}
 .steps{display:grid;grid-template-columns:repeat(var(--g),minmax(0,1fr));gap:6px}.steps span{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}.beat{font-size:11px;color:var(--mut);text-align:left}
@@ -315,23 +315,46 @@ function chordsOf(text){
 }
 
 const DRUMS={HH:'Charley',CH:'Charley',OH:'Charley ouvert',SN:'Caisse claire',CC:'Caisse claire',BD:'Grosse caisse',GC:'Grosse caisse',CR:'Crash',RD:'Ride',RI:'Ride',T1:'Tom 1',T2:'Tom 2',FT:'Tom basse',TB:'Tom basse',PE:'Charley pied'};
-function drumHTML(text){
-  const out=[];
+function drumHTML(text,edit){
+  const out=[];let sec=0,rows=[];
+  const beats='<div class="drow"><b></b><div class="steps" style="--g:4">'+[1,2,3,4].map(n=>`<div class="beat">${n}</div>`).join('')+'</div></div>';
+  const flush=()=>{if(!rows.length)return;const bars=Math.max(1,...rows.map(r=>Math.ceil(r.steps.length/16)));
+    for(let b=0;b<bars;b++){out.push((bars>1?`<p class="mut small" style="margin:8px 0 2px">Mesure ${b+1}</p>`:'')+beats);
+      rows.forEach(r=>{const st=r.steps.slice(b*16,b*16+16);if(!st.length)return;
+        out.push(`<div class="drow"><b>${esc(DRUMS[r.k.toUpperCase()]||r.k)}</b><div class="steps" style="--g:4">${Array.from({length:Math.ceil(st.length/4)},(_,g)=>`<span>${st.slice(g*4,g*4+4).map((c,k)=>`<i data-dl="${r.li}" data-ds="${b*16+g*4+k}" class="${/[XO]/.test(c)?'a':/[xo]/.test(c)?'h':''}"></i>`).join('')}</span>`).join('')}</div></div>`)})}
+    rows=[]};
   String(text||'').split('\n').forEach((raw,li)=>{
     const line=raw.trim();if(!line)return;
     const h=/^\[([^\]]+)\]\s*(.*)$/.exec(line);
-    if(h){out.push(`<h4>${esc(h[1])}${h[2]?`<span>${esc(h[2])}</span>`:''}</h4><div class="drow"><b></b><div class="steps" style="--g:4">${[1,2,3,4].map(n=>`<div class="beat">${n}</div>`).join('')}</div></div>`);return}
+    if(h){flush();sec++;out.push(`<h4>${esc(h[1])}${h[2]?`<span>${esc(h[2])}</span>`:''}${edit?`<button class="chip dedit" data-dsec="${sec}">Modifier la partie</button>`:''}</h4>`);return}
     const r=/^([A-Za-z0-9]{1,4})\s*:\s*(.+)$/.exec(line);
-    if(r){
-      const steps=r[2].replace(/[|\s]/g,'').split('').slice(0,32);
-      const n=steps.length;
-      out.push(`<div class="drow"><b>${esc(DRUMS[r[1].toUpperCase()]||r[1])}</b><div class="steps" style="--g:${Math.ceil(n/4)}">${Array.from({length:Math.ceil(n/4)},(_,g)=>`<span>${steps.slice(g*4,g*4+4).map((c,k)=>`<i data-dl="${li}" data-ds="${g*4+k}" class="${/[XO]/.test(c)?'a':/[xo]/.test(c)?'h':''}"></i>`).join('')}</span>`).join('')}</div></div>`);
-      return;
-    }
-    out.push(`<p class="small">${esc(line)}</p>`);
+    if(r){rows.push({k:r[1],li,steps:r[2].replace(/[|\s]/g,'').split('').slice(0,32)});return}
+    flush();out.push(`<p class="small">${esc(line)}</p>`);
   });
-  return out.join('')||'<p class="mut">Pas encore de grille batterie. Touche « Modifier » pour l’écrire.</p>';
+  flush();
+  return out.join('')||(edit?'':'<p class="mut">Pas encore de grille batterie.</p>');
 }
+const DINST=[['CR','Crash'],['RD','Ride'],['OH','Charley ouvert'],['HH','Charley'],['T1','Tom 1'],['T2','Tom 2'],['SN','Caisse claire'],['FT','Tom basse'],['BD','Grosse caisse'],['PE','Charley pied']];
+const DALIAS={CH:'HH',CC:'SN',GC:'BD',RI:'RD',TB:'FT'};
+const PARTS=['Intro','Couplet','Pré-refrain','Refrain','Pont','Solo','Break','Fill','Outro'];
+function parseDrums(text){const secs=[{h:null,style:'',rows:[],extra:[]}];
+  String(text||'').split('\n').forEach(raw=>{const line=raw.trim();if(!line)return;const h=/^\[([^\]]+)\]\s*(.*)$/.exec(line);
+    if(h){secs.push({h:h[1],style:h[2]||'',rows:[],extra:[]});return}
+    const r=/^([A-Za-z0-9]{1,4})\s*:\s*(.+)$/.exec(line);const c=secs[secs.length-1];
+    if(r)c.rows.push({k:r[1].toUpperCase(),steps:r[2].replace(/[|\s]/g,'').slice(0,32)});else c.extra.push(line)});
+  return secs}
+function serialDrums(secs){return secs.flatMap(x=>[x.h!=null?`[${x.h}]${x.style?' '+x.style:''}`:null,...x.rows.map(r=>`${r.k}: ${r.steps}`),...x.extra]).filter(x=>x!=null).join('\n')}
+function saveDrums(secs){const s=S.songs[openId];if(!s)return;const nd={...s,drums:serialDrums(secs)};S.songs[openId]=nd;put('songs/'+openId,nd);renderSheet()}
+function drumPartForm(i){const secs=parseDrums((S.songs[openId]||{}).drums),x=i?secs[i]:null;
+  const have=new Set(x?x.rows.map(r=>DALIAS[r.k]||r.k):['HH','SN','BD']);const len=x&&x.rows.some(r=>r.steps.length>16)?32:16;
+  const named=secs.map((y,k)=>[k,y]).filter(([k,y])=>k&&y.h!=null);
+  modal(`<form id="df" data-sec="${i||''}"><h2>${x?'Modifier la partie':'Nouvelle partie batterie'}</h2>
+    <label for="d-n">Nom de la partie</label><input id="d-n" list="d-parts" required maxlength="40" value="${esc(x?x.h:(named.length?'Refrain':'Couplet'))}"><datalist id="d-parts">${PARTS.map(p=>`<option value="${p}">`).join('')}</datalist>
+    <label for="d-st">Style ou indication (facultatif)</label><input id="d-st" maxlength="60" value="${esc(x?x.style:'')}" placeholder="ex. rock, shuffle, x4">
+    <label for="d-len">Longueur</label><select id="d-len"><option value="16"${len===16?' selected':''}>1 mesure (16 cases)</option><option value="32"${len===32?' selected':''}>2 mesures (32 cases)</option></select>
+    ${!x&&named.length?`<label for="d-cp">Partir d’une partie existante</label><select id="d-cp"><option value="">Non, grille vide</option>${named.map(([k,y])=>`<option value="${k}">Copier « ${esc(y.h)} »</option>`).join('')}</select>`:''}
+    <label>Éléments de la batterie</label><div class="checks">${DINST.map(([k,t])=>`<label><input type="checkbox" name="di" value="${k}"${have.has(k)?' checked':''}> ${t}</label>`).join('')}</div>
+    <div class="acts">${x?`<button type="button" class="btn danger" data-act="ddel" data-sec="${i}" style="margin-right:auto">Supprimer</button><button type="button" class="btn ghost" data-act="ddup" data-sec="${i}">Dupliquer</button>`:''}<button type="button" class="btn ghost" data-act="cancel">Annuler</button><button class="btn" type="submit">${x?'Enregistrer':'Créer'}</button></div></form>`)}
 
 /* ---------- données ---------- */
 const SB_URL='https://cjnfwrnkuieiaqpdvnhn.supabase.co',SB_KEY='sb_publishable_YjpSfzdQFYGkIQaIvJj02w_JT-NT7bp',TBL=SB_URL+'/rest/v1/setlist_kv';
@@ -468,7 +491,7 @@ function reglagesHTML(){
     <p><b>iPhone :</b> ouvre le lien dans Safari, touche Partager puis « Sur l’écran d’accueil ». L’icône s’ouvre ensuite en plein écran, comme une appli.</p>
     <p>Envoie ce lien aux membres du groupe. Il contient le code secret : ne le publie pas ailleurs.</p><div class="row"><input id="sharelink" readonly value="${esc(shareLink())}"><button class="btn" data-act="copylink" style="flex:none">Copier</button></div>
     <p class="mut small">Pas de compte à créer. Les notes, la setlist et les réglages sont partagés entre tous ceux qui ont le lien.</p>
-  </div><p class="mut small" style="text-align:center">Version de l’appli : 16 déc. (mode scène par instrument)</p>`;
+  </div><p class="mut small" style="text-align:center">Version de l’appli : 16 déc. (éditeur batterie)</p>`;
 }
 function render(){
   const a=document.activeElement;
@@ -574,7 +597,7 @@ function sheetHTML(s){
     ${S.members[me]?`<div class="card"><h3 style="margin-top:0">Mes notes perso</h3><textarea id="memo" data-memo="${esc(s.id)}" style="min-height:80px;font-family:inherit" placeholder="ex. attention au break avant le refrain">${esc((S.memos[s.id+'__'+me]||{}).text||'')}</textarea><p class="mut small" style="margin:4px 0 0">Visibles par toi seulement dans l’appli, enregistrées quand tu quittes le champ.</p></div>`:''}
     <div class="seg" role="tablist"><button data-inst="guitare" class="${inst==='guitare'?'on':''}">Guitare</button><button data-inst="basse" class="${inst==='basse'?'on':''}">Basse</button><button data-inst="batterie" class="${dr?'on':''}">Batterie</button><button data-inst="chant" class="${inst==='chant'?'on':''}">Chant</button></div>
     ${inst==='chant'?`<div class="card"><h3 style="margin-top:0">Paroles</h3>${s.lyrics?`<pre class="lyr">${esc(s.lyrics)}</pre>`:'<p class="mut">Pas encore de paroles. Touche « Modifier » pour les ajouter.</p>'}</div>`:''}
-    ${dr?`<div class="card drum"><h3 style="margin-top:0">Grille batterie</h3><p class="mut small" style="margin:0">Une case = une double-croche (16 par mesure). Rouge = coup, jaune = accent. Touche une case pour la changer.</p>${drumHTML(s.drums)}</div>`:''}
+    ${dr?`<div class="card drum"><h3 style="margin-top:0">Grille batterie</h3><p class="mut small" style="margin:0">Une case = une double-croche (16 par mesure). Touche une case : 1 fois = coup (rouge), 2 fois = accent (jaune), 3 fois = vide.</p>${s.drums?drumHTML(s.drums,true):'<p class="mut">Pas encore de grille batterie pour ce titre. Crée une première partie, puis touche les cases pour placer les coups.</p>'}<button class="btn" data-act="dadd" style="margin-top:12px">+ Ajouter une partie</button></div>`:''}
     <div class="card grid"><h3 style="margin-top:0">${dr?'Structure du morceau':'Grille d’accords'}${inst==='basse'?' · note de basse en rouge':''}</h3>${gridHTML(s.grid)}</div>
     ${ch.length&&!dr&&inst!=='chant'?`<div class="card"><h3 style="margin-top:0">${inst==='basse'?'Sur le manche de basse (R = fondamentale)':'Positions à la guitare'}</h3><div class="diags ${inst==='basse'?'bass':''}">${ch.map(c=>`<div class="dg"><b>${esc(cname(c))}</b>${inst==='basse'?bassSVG(c)+(c.bass!=null?`<small>basse jouée : ${esc(bassName(c))}</small>`:''):guitarSVG(c)}</div>`).join('')}</div></div>`:''}
     ${instNotes?`<div class="card"><h3 style="margin-top:0">${inst==='basse'?'Notes / tablature basse':'Notes / tablature guitare'}</h3><pre class="tab">${esc(instNotes)}</pre></div>`:''}
@@ -680,6 +703,7 @@ document.addEventListener('click',e=>{
   const d=t.dataset;
   if(d.view){view=d.view;render();window.scrollTo(0,0);return}
   if(d.rate){e.stopPropagation();rate(d.rate,+d.v);return}
+  if(d.dsec){drumPartForm(+d.dsec);return}
   if(d.inst){inst=d.inst;ls('picky.inst',inst);renderSheet();return}
   if(d.pos){e.stopPropagation();posForm(d.pos);return}
   if(d.av){if(!S.members[me])return meForm();const k=d.av+'__'+me,nv=avail(d.av,me)===d.st?'':d.st;if(nv){const x={event:d.av,member:me,status:nv};S.avail[k]=x;put('avail/'+k,x)}else{delete S.avail[k];del('avail/'+k)}render();return}
@@ -705,6 +729,9 @@ document.addEventListener('click',e=>{
     case 'shuffle':reshuffle();render();break;
     case 'me':meForm();break;
     case 'cancel':closeModal();break;
+    case 'dadd':drumPartForm(0);break;
+    case 'ddel':{const i=+d.sec;ask('Supprimer cette partie de la grille batterie ?',()=>{const secs=parseDrums(S.songs[openId].drums);secs.splice(i,1);saveDrums(secs)})}break;
+    case 'ddup':{const i=+d.sec;const secs=parseDrums(S.songs[openId].drums);const c=JSON.parse(JSON.stringify(secs[i]));c.h+=' (2)';secs.splice(i+1,0,c);closeModal();saveDrums(secs)}break;
     case 'yes':{const f=onYes;onYes=null;closeModal();if(f)f();break}
     case 'close':closeSheet();break;
     case 'edit':songForm(openId);break;
@@ -726,6 +753,13 @@ document.addEventListener('submit',e=>{
     const d={...old,type:f.get('type')==='concert'?'concert':'repete',date:String(f.get('date')||''),time:String(f.get('time')||''),place:String(f.get('place')||'').trim(),note:String(f.get('note')||'').trim()};
     const chosen=new Set(f.getAll('songs'));d.songs=sorted().map(s=>s.id).filter(x=>chosen.has(x));if(!d.date)return;
     S.events[id]=d;put('events/'+id,d);closeModal();view='agenda';render();return}
+  if(e.target.id==='df'){e.preventDefault();if(!openId||!S.songs[openId])return;const secs=parseDrums(S.songs[openId].drums),i=+e.target.dataset.sec||0;
+    const len=+$('#d-len').value===32?32:16,want=new Set([...e.target.querySelectorAll('[name=di]:checked')].map(x=>x.value));
+    const cp=$('#d-cp')&&$('#d-cp').value?secs[+$('#d-cp').value]:null;const base=i?secs[i]:(cp?JSON.parse(JSON.stringify(cp)):{rows:[],extra:[]});
+    const fit=st=>(st+'-'.repeat(32)).slice(0,len);const known=new Set(DINST.map(x=>x[0]));
+    const rows=DINST.filter(([k])=>want.has(k)).map(([k])=>{const r=base.rows.find(r=>(DALIAS[r.k]||r.k)===k);return {k:r?r.k:k,steps:fit(r?r.steps:'')}}).concat(base.rows.filter(r=>!known.has(DALIAS[r.k]||r.k)));
+    const sec={h:$('#d-n').value.trim().replace(/[\[\]]/g,'')||'Partie',style:$('#d-st').value.trim(),rows,extra:base.extra||[]};
+    if(i)secs[i]=sec;else secs.push(sec);closeModal();saveDrums(secs);return}
   if(e.target.id==='pf'){e.preventDefault();const id=e.target.dataset.id,v=$('#p-n').value;closeModal();moveTo(id,v);return}
   if(e.target.id!=='sf')return;e.preventDefault();
   const f=new FormData(e.target),id=e.target.dataset.id||uid(),old=S.songs[id]||{};
