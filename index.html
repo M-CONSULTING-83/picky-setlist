@@ -160,6 +160,7 @@ summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--p);min-height:
 .links a{display:block;padding:6px 0;color:var(--p);font-weight:600;overflow-wrap:anywhere}
 .hist{font-size:12px;color:var(--mut)}
 .lyr{white-space:pre-wrap;font:18px/1.6 Figtree,system-ui,sans-serif;background:none;border:0;padding:0}
+.durf{display:flex;align-items:center;gap:4px}.durf input{width:3.2em;text-align:center}.durf span{color:var(--mut);font-size:13px}
 .up{color:#2e9d5b;font-weight:800}.down{color:#d93f3f;font-weight:800}
 /* mode scène */
 #stage{position:fixed;inset:0;z-index:40;background:#000;color:#fff;overflow-y:auto;--ink:#fff;--mut:#bbb;--card:#111;--line:#333;--soft:#222;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
@@ -500,7 +501,7 @@ function reglagesHTML(){
     <p><b>iPhone :</b> ouvre le lien dans Safari, touche Partager puis « Sur l’écran d’accueil ». L’icône s’ouvre ensuite en plein écran, comme une appli.</p>
     <p>Envoie ce lien aux membres du groupe. Il contient le code secret : ne le publie pas ailleurs.</p><div class="row"><input id="sharelink" readonly value="${esc(shareLink())}"><button class="btn" data-act="copylink" style="flex:none">Copier</button></div>
     <p class="mut small">Pas de compte à créer. Les notes, la setlist et les réglages sont partagés entre tous ceux qui ont le lien.</p>
-  </div><p class="mut small" style="text-align:center">Version de l’appli : 16 déc. (paroles originales)</p>`;
+  </div><p class="mut small" style="text-align:center">Version de l’appli : 16 déc. (durée min + s)</p>`;
 }
 function render(){
   const a=document.activeElement;
@@ -645,7 +646,7 @@ function songForm(id){
     <label for="s-t">Titre</label><input id="s-t" name="title" required value="${esc(s.title||'')}" maxlength="100">
     <label for="s-a">Artiste (facultatif)</label><input id="s-a" name="artist" value="${esc(s.artist||'')}" maxlength="100">
     <div class="row"><div><label for="s-b">Tempo (BPM)</label><input id="s-b" name="bpm" type="number" inputmode="numeric" min="30" max="300" value="${esc(s.bpm||'')}"></div><div><label for="s-k">Tonalité</label><input id="s-k" name="key" value="${esc(s.key||'')}" placeholder="ex. Am" maxlength="20"></div></div>
-    <div class="row"><div><label for="s-du">Durée (min:s)</label><input id="s-du" name="dur" value="${esc(s.dur||'')}" placeholder="3:45" inputmode="numeric" maxlength="6"></div><div><label for="s-tu">Accordage</label><select id="s-tu" name="tuning">${TUNINGS.map(t=>`<option value="${esc(t)}"${(s.tuning||'')===t?' selected':''}>${t||'—'}</option>`).join('')}</select></div><div><label for="s-ca">Capo</label><input id="s-ca" name="capo" type="number" min="0" max="12" inputmode="numeric" value="${esc(s.capo||'')}"></div></div>
+    <div class="row"><div><label for="s-du">Durée</label><div class="durf"><input id="s-du" name="dmin" value="${secs(s.dur)?Math.floor(secs(s.dur)/60):''}" placeholder="3" inputmode="numeric" pattern="[0-9]*" maxlength="2" aria-label="Minutes"><span>min</span><input id="s-ds" name="dsec" value="${secs(s.dur)?String(secs(s.dur)%60).padStart(2,'0'):''}" placeholder="45" inputmode="numeric" pattern="[0-9]*" maxlength="2" aria-label="Secondes"><span>s</span></div></div><div><label for="s-tu">Accordage</label><select id="s-tu" name="tuning">${TUNINGS.map(t=>`<option value="${esc(t)}"${(s.tuning||'')===t?' selected':''}>${t||'—'}</option>`).join('')}</select></div><div><label for="s-ca">Capo</label><input id="s-ca" name="capo" type="number" min="0" max="12" inputmode="numeric" value="${esc(s.capo||'')}"></div></div>
     <label for="s-g">Grille d’accords</label><textarea id="s-g" name="grid" placeholder="[Couplet]&#10;Am F C G x2&#10;[Refrain]&#10;F G C Am">${esc(s.grid||'')}</textarea>
     <details><summary>Comment écrire la grille ?</summary><p class="small">Une mesure = un accord, séparés par des espaces ou des barres « | ».<br>[Couplet] ou Couplet: = titre de partie.<br>Deux accords dans une mesure : Am_G. Mesure répétée : %. Répétition de la ligne : x2.<br>Notation anglaise (Am, F#m, Bb7, C/G) ou française (Lam, Fa#m, Sib7, Do/Sol).</p></details>
     <label for="s-gn">Notes / tablature guitare (facultatif)</label><textarea id="s-gn" name="guitarNotes" style="min-height:90px">${esc(s.guitarNotes||'')}</textarea>
@@ -773,7 +774,7 @@ document.addEventListener('submit',e=>{
   if(e.target.id==='pf'){e.preventDefault();const id=e.target.dataset.id,v=$('#p-n').value;closeModal();moveTo(id,v);return}
   if(e.target.id!=='sf')return;e.preventDefault();
   const f=new FormData(e.target),id=e.target.dataset.id||uid(),old=S.songs[id]||{};
-  const d={...old};for(const k of['title','artist','key','grid','guitarNotes','bassNotes','drums','notes','dur','tuning','lyrics','links'])d[k]=String(f.get(k)||'').trim();
+  const d={...old};for(const k of['title','artist','key','grid','guitarNotes','bassNotes','drums','notes','tuning','lyrics','links'])d[k]=String(f.get(k)||'').trim();{const mi=parseInt(f.get('dmin'),10)||0,se=Math.min(59,parseInt(f.get('dsec'),10)||0);d.dur=mi||se?mi+':'+String(se).padStart(2,'0'):''}
   const b=parseInt(f.get('bpm'),10);d.bpm=b>0?b:null;const cp=parseInt(f.get('capo'),10);d.capo=cp>0?cp:null;
   if(!d.title)return;
   if(old.order==null)d.order=Math.max(0,...songs().map(s=>s.order||0))+1;
