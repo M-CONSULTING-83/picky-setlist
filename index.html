@@ -175,6 +175,9 @@ summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--p);min-height:
 .stg .lyr{font-size:clamp(20px,5vw,28px);color:#fff}
 .stg .nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#000 30%)}
 .stg .nav button{flex:1;min-height:56px;font-size:18px}
+.sview{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.sview button{background:#222;color:#ddd;border:1px solid #444;border-radius:999px;padding:8px 14px;font:inherit;font-weight:700;min-height:40px}.sview button.on{background:var(--a);color:#000;border-color:var(--a)}
+.stg .struct{font-size:clamp(18px,4.5vw,24px);color:#ddd;margin-top:16px;line-height:1.5}
+.stg .tab{background:#111;color:#fff;font-size:15px;overflow-x:auto}
 .stg .next{color:#aaa;margin-top:24px;font-size:18px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -465,7 +468,7 @@ function reglagesHTML(){
     <p><b>iPhone :</b> ouvre le lien dans Safari, touche Partager puis « Sur l’écran d’accueil ». L’icône s’ouvre ensuite en plein écran, comme une appli.</p>
     <p>Envoie ce lien aux membres du groupe. Il contient le code secret : ne le publie pas ailleurs.</p><div class="row"><input id="sharelink" readonly value="${esc(shareLink())}"><button class="btn" data-act="copylink" style="flex:none">Copier</button></div>
     <p class="mut small">Pas de compte à créer. Les notes, la setlist et les réglages sont partagés entre tous ceux qui ont le lien.</p>
-  </div><p class="mut small" style="text-align:center">Version de l’appli : 16 déc. (agenda + mode scène)</p>`;
+  </div><p class="mut small" style="text-align:center">Version de l’appli : 16 déc. (mode scène par instrument)</p>`;
 }
 function render(){
   const a=document.activeElement;
@@ -529,14 +532,26 @@ function renderStage(){
   const ids=stage.ids.filter(id=>S.songs[id]);if(!ids.length){closeStage();return}
   if(stage.i>=ids.length)stage.i=ids.length-1;stage.ids=ids;
   const s=S.songs[ids[stage.i]],nx=S.songs[ids[stage.i+1]],pos={};sorted().forEach((x,k)=>pos[x.id]=k+1);
-  const keep=inst;inst='guitare';const grid=gridHTML(s.grid);inst=keep;
+  const v=stageView(),keep=inst;inst=v==='basse'?'basse':'guitare';const grid=gridHTML(s.grid);const ch=chordsOf(s.grid);
+  const diags=ch.length&&(v==='guitare'||v==='basse')?`<div class="diags ${v==='basse'?'bass':''}" style="margin-top:14px">${ch.map(c=>`<div class="dg"><b>${esc(cname(c))}</b>${v==='basse'?bassSVG(c):guitarSVG(c)}</div>`).join('')}</div>`:'';inst=keep;
+  const tab=v==='guitare'?s.guitarNotes:v==='basse'?s.bassNotes:'';
+  const struct=tokens(s.grid).filter(r=>r.h!=null).map(r=>r.h);
+  const lyr=s.lyrics&&(v==='chant'||stageLyr)?`<pre class="lyr" style="margin-top:22px">${esc(s.lyrics)}</pre>`:'';
+  let body='';
+  if(v==='chant')body=(struct.length?`<p class="struct">${struct.map(esc).join(' → ')}</p>`:'')+(lyr||'<p class="mut" style="margin-top:22px">Pas encore de paroles pour ce titre (bouton Modifier dans la fiche du titre).</p>');
+  else if(v==='batterie')body=(struct.length?`<p class="struct">${struct.map(esc).join(' → ')}</p>`:'')+(s.drums?`<div class="drum" style="margin-top:14px">${drumHTML(s.drums).replace(/ data-d[ls]="[^"]*"/g,'')}</div>`:'<p class="mut">Pas encore de grille batterie.</p>')+lyr;
+  else body=(s.grid?`<div class="grid" style="margin-top:18px">${grid}</div>`:'')+(tab?`<pre class="tab" style="margin-top:16px">${esc(tab)}</pre>`:'')+diags+lyr;
+  const VIEWS=[['guitare','Guitare'],['basse','Basse'],['batterie','Batterie'],['chant','Chant']];
   $('#stage').innerHTML=`<div class="stg"><div class="top"><span style="color:#aaa">${stage.i+1} / ${ids.length} · n° ${pos[ids[stage.i]]}</span><button class="chip" data-act="stageclose">Fermer</button></div>
+    <div class="sview">${VIEWS.map(([k,t])=>`<button data-sview="${k}" class="${k===v?'on':''}">${t}</button>`).join('')}${v!=='chant'?`<button data-act="stagelyr" class="${stageLyr?'on':''}">+ Paroles</button>`:''}</div>
     <h2>${esc(s.title||'')}</h2><p class="meta">${[s.artist?esc(s.artist):'',s.bpm?'<b>'+esc(s.bpm)+' BPM</b>':'',...songMeta(s).map(esc)].filter(Boolean).join(' · ')}</p>
-    ${s.grid?`<div class="grid" style="margin-top:18px">${grid}</div>`:''}
-    ${s.lyrics?`<pre class="lyr" style="margin-top:22px">${esc(s.lyrics)}</pre>`:''}
+    ${body}
     ${nx?`<p class="next">Ensuite : <b style="color:#fff">${esc(nx.title)}</b></p>`:'<p class="next">Dernier titre</p>'}
     <div class="nav"><button class="btn ghost" data-act="stageprev" ${stage.i?'':'disabled'}>← Précédent</button><button class="btn" data-act="stagenext" ${nx?'':'disabled'}>Suivant →</button></div></div>`;
 }
+let stageLyr=ls('picky.stagelyr')==='1';
+function stageView(){const v=ls('picky.sview');if(v)return v;const i=((S.members[me]||{}).instrument||'').toLowerCase();
+  return /bass/.test(i)?'basse':/batt|drum/.test(i)?'batterie':/chant|voix|vocal/.test(i)?'chant':'guitare'}
 $('#stage').addEventListener('touchstart',e=>{stage.x=e.touches[0].clientX;stage.y=e.touches[0].clientY},{passive:true});
 $('#stage').addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-stage.x,dy=e.changedTouches[0].clientY-stage.y;if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.5)stageGo(dx<0?1:-1)},{passive:true});
 
@@ -657,6 +672,7 @@ function readLogo(file){
 }
 
 document.addEventListener('click',e=>{
+  const sv=e.target.closest('[data-sview]');if(sv){ls('picky.sview',sv.dataset.sview);renderStage();return}
   const st=e.target.closest('[data-dl]');
   if(st&&openId&&S.songs[openId]){const L=String(S.songs[openId].drums||'').split('\n'),li=+st.dataset.dl,si=+st.dataset.ds,m=/^(\s*[A-Za-z0-9]{1,4}\s*:\s*)(.*)$/.exec(L[li]||'');
     if(m){const cs=m[2].replace(/[|\s]/g,'').split('');const c=cs[si]||'-';cs[si]=c==='-'||c==='.'?'x':/[xo]/.test(c)?'X':'-';L[li]=m[1].trimEnd()+' '+cs.join('');const nd={...S.songs[openId],drums:L.join('\n')};S.songs[openId]=nd;put('songs/'+openId,nd);renderSheet()}return}
@@ -680,6 +696,7 @@ document.addEventListener('click',e=>{
     case 'addev':evForm(null);break;
     case 'stage':openStage(lastList.length?lastList:sorted().map(x=>x.id),0);break;
     case 'stageclose':closeStage();break;
+    case 'stagelyr':stageLyr=!stageLyr;ls('picky.stagelyr',stageLyr?'1':'0');renderStage();break;
     case 'stagenext':stageGo(1);break;
     case 'stageprev':stageGo(-1);break;
     case 'checkall':document.querySelectorAll('#ef [name=songs]').forEach(c=>c.checked=true);break;
