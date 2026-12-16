@@ -402,6 +402,10 @@ const TUNINGS=['','Standard','Demi-ton plus bas (Eb)','Un ton plus bas (D)','Dro
 function songMeta(s){return [s.key?'Tonalité '+s.key:'',s.tuning&&s.tuning!=='Standard'?s.tuning:'',s.capo?'Capo '+s.capo:'',s.dur?s.dur:''].filter(Boolean)}
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 function fdate(iso){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||'');if(!m)return iso||'';const d=new Date(+m[1],+m[2]-1,+m[3]);return d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}
+function linkLabel(u){
+  if(/youtube\.com|youtu\.be/.test(u))return '▶ Écouter / voir sur YouTube';if(/genius\.com/.test(u)){const m=/genius\.com\/(.+)-lyrics/.exec(u);return '📄 Paroles sur Genius'+(m?' ('+m[1].replace(/-/g,' ').slice(0,40)+')':'')}
+  if(/spotify/.test(u))return '🎧 Spotify';return u.replace(/^https:\/\/(www\.)?/,'').slice(0,60)}
+function lyrUrl(s){return (s.links||'').split('\n').map(x=>safeUrl(x.trim())).find(u=>u&&/genius\.com/.test(u))||''}
 const safeUrl=u=>/^https:\/\/[^\s<>"']+$/i.test(u)?u:'';
 // priorités : titres les moins maîtrisés (moyenne la plus basse, puis plus faible note)
 function priorities(ids){const M=members();return (ids||songs().map(s=>s.id)).map(id=>{const v=M.map(m=>rating(id,m.id)).filter(Boolean);return{id,a:avg(id),min:v.length?Math.min(...v):0,n:v.length}}).filter(x=>x.n).sort((a,b)=>a.a-b.a||a.min-b.min)}
@@ -491,7 +495,7 @@ function reglagesHTML(){
     <p><b>iPhone :</b> ouvre le lien dans Safari, touche Partager puis « Sur l’écran d’accueil ». L’icône s’ouvre ensuite en plein écran, comme une appli.</p>
     <p>Envoie ce lien aux membres du groupe. Il contient le code secret : ne le publie pas ailleurs.</p><div class="row"><input id="sharelink" readonly value="${esc(shareLink())}"><button class="btn" data-act="copylink" style="flex:none">Copier</button></div>
     <p class="mut small">Pas de compte à créer. Les notes, la setlist et les réglages sont partagés entre tous ceux qui ont le lien.</p>
-  </div><p class="mut small" style="text-align:center">Version de l’appli : 16 déc. (notes sur le manche de basse)</p>`;
+  </div><p class="mut small" style="text-align:center">Version de l’appli : 16 déc. (liens paroles)</p>`;
 }
 function render(){
   const a=document.activeElement;
@@ -596,12 +600,12 @@ function sheetHTML(s){
       <h3>Le groupe · moyenne ${f1(avg(s.id))}</h3><div class="ratings">${M.map(m=>{const v=rating(s.id,m.id),H=((S.ratings[s.id+'__'+m.id]||{}).hist||[]).filter(e=>e.s);return `<span>${esc(m.name)} : <b>${v?'★'.repeat(v):'pas noté'}</b>${H.length>1?`<br><span class="hist">${H.slice(-4).map(e=>e.s+'★').join(' → ')}</span>`:''}</span>`}).join('')}</div></div>
     ${S.members[me]?`<div class="card"><h3 style="margin-top:0">Mes notes perso</h3><textarea id="memo" data-memo="${esc(s.id)}" style="min-height:80px;font-family:inherit" placeholder="ex. attention au break avant le refrain">${esc((S.memos[s.id+'__'+me]||{}).text||'')}</textarea><p class="mut small" style="margin:4px 0 0">Visibles par toi seulement dans l’appli, enregistrées quand tu quittes le champ.</p></div>`:''}
     <div class="seg" role="tablist"><button data-inst="guitare" class="${inst==='guitare'?'on':''}">Guitare</button><button data-inst="basse" class="${inst==='basse'?'on':''}">Basse</button><button data-inst="batterie" class="${dr?'on':''}">Batterie</button><button data-inst="chant" class="${inst==='chant'?'on':''}">Chant</button></div>
-    ${inst==='chant'?`<div class="card"><h3 style="margin-top:0">Paroles</h3>${s.lyrics?`<pre class="lyr">${esc(s.lyrics)}</pre>`:'<p class="mut">Pas encore de paroles. Touche « Modifier » pour les ajouter.</p>'}</div>`:''}
+    ${inst==='chant'?`<div class="card"><h3 style="margin-top:0">Paroles</h3>${s.lyrics?`<pre class="lyr">${esc(s.lyrics)}</pre>`:`<p class="mut">Pas encore de paroles dans l’appli.${lyrUrl(s)?' Ouvre la page des paroles, copie-les, puis colle-les ici.':''}</p>${lyrUrl(s)?`<p><a class="btn ghost" href="${esc(lyrUrl(s))}" target="_blank" rel="noopener">Voir les paroles sur Genius</a></p>`:''}`}<button class="btn" data-act="edit" data-focus="s-ly" style="margin-top:8px">${s.lyrics?'Modifier les paroles':'Coller les paroles'}</button></div>`:''}
     ${dr?`<div class="card drum"><h3 style="margin-top:0">Grille batterie</h3><p class="mut small" style="margin:0">Une case = une double-croche (16 par mesure). Touche une case : 1 fois = coup (rouge), 2 fois = accent (jaune), 3 fois = vide.</p>${s.drums?drumHTML(s.drums,true):'<p class="mut">Pas encore de grille batterie pour ce titre. Crée une première partie, puis touche les cases pour placer les coups.</p>'}<button class="btn" data-act="dadd" style="margin-top:12px">+ Ajouter une partie</button></div>`:''}
     <div class="card grid"><h3 style="margin-top:0">${dr?'Structure du morceau':'Grille d’accords'}${inst==='basse'?' · note de basse en rouge':''}</h3>${gridHTML(s.grid)}</div>
     ${ch.length&&!dr&&inst!=='chant'?`<div class="card"><h3 style="margin-top:0">${inst==='basse'?'Sur le manche de basse (en couleur : la note qui donne son nom à l’accord)':'Positions à la guitare'}</h3><div class="diags ${inst==='basse'?'bass':''}">${ch.map(c=>`<div class="dg"><b>${esc(cname(c))}</b>${inst==='basse'?bassSVG(c)+(c.bass!=null?`<small>basse jouée : ${esc(bassName(c))}</small>`:''):guitarSVG(c)}</div>`).join('')}</div></div>`:''}
     ${instNotes?`<div class="card"><h3 style="margin-top:0">${inst==='basse'?'Notes / tablature basse':'Notes / tablature guitare'}</h3><pre class="tab">${esc(instNotes)}</pre></div>`:''}
-    ${(s.links||'').split('\n').map(x=>safeUrl(x.trim())).filter(Boolean).length?`<div class="card links"><h3 style="margin-top:0">Écouter / regarder</h3>${(s.links||'').split('\n').map(x=>safeUrl(x.trim())).filter(Boolean).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https:\/\/(www\.)?/,'').slice(0,60))}</a>`).join('')}</div>`:''}
+    ${(s.links||'').split('\n').map(x=>safeUrl(x.trim())).filter(Boolean).length?`<div class="card links"><h3 style="margin-top:0">Écouter / regarder</h3>${(s.links||'').split('\n').map(x=>safeUrl(x.trim())).filter(Boolean).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(linkLabel(u))}</a>`).join('')}</div>`:''}
     ${s.notes?`<div class="card"><h3 style="margin-top:0">Notes pour tout le groupe</h3><pre>${esc(s.notes)}</pre></div>`:''}
     <div class="row" style="justify-content:space-between"><div class="row" style="flex:none"><button class="btn ghost" data-pos="${esc(s.id)}" style="flex:none">Place n° ${sorted().findIndex(x=>x.id===s.id)+1} · changer</button><button class="btn ghost" data-act="up" style="flex:none" aria-label="Monter">↑</button><button class="btn ghost" data-act="down" style="flex:none" aria-label="Descendre">↓</button></div><button class="btn danger" data-act="delsong" style="flex:none">Supprimer</button></div>
   </div>`;
@@ -734,7 +738,7 @@ document.addEventListener('click',e=>{
     case 'ddup':{const i=+d.sec;const secs=parseDrums(S.songs[openId].drums);const c=JSON.parse(JSON.stringify(secs[i]));c.h+=' (2)';secs.splice(i+1,0,c);closeModal();saveDrums(secs)}break;
     case 'yes':{const f=onYes;onYes=null;closeModal();if(f)f();break}
     case 'close':closeSheet();break;
-    case 'edit':songForm(openId);break;
+    case 'edit':songForm(openId);if(d.focus){const x=document.getElementById(d.focus);if(x){x.scrollIntoView({block:'center'});x.focus()}}break;
     case 'metro':if(s)toggleMetro(s.bpm);break;
     case 'up':move(openId,-1);break;
     case 'down':move(openId,1);break;
