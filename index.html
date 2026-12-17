@@ -247,6 +247,18 @@ function parse(t){
 const fr=()=>S.band.notation==='fr';
 const rootTxt=(L,acc)=>(fr()?FRN[L]:L)+(acc||'');
 function cname(c){return rootTxt(c.L,c.acc)+c.suf+(c.bass!=null?'/'+rootTxt(c.bL,c.bA):'')}
+/* transposition */
+const FL=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'],EN2FR=FRN;
+const flatKey=k=>{const c=parse(k||'');if(!c)return false;const pc=c.q==='m'||c.q==='m7'?(c.pc+3)%12:c.pc;return /b/.test(c.acc)||[5,10,3,8,1,6].includes(pc)};
+function trChord(tok,n,flat){const m=/^(Do|Ré|Re|Mi|Fa|Sol|La|Si|[A-G])([#b♯♭]?)([^\/]*)(?:\/(.+))?$/.exec(tok);if(!m)return tok;
+  const frn=!!FR2EN[m[1]],L=FR2EN[m[1]]||m[1],pc=(LET[L]+(/[#♯]/.test(m[2])?1:/[b♭]/.test(m[2])?-1:0)+n+24)%12,nm=(flat?FL:SH)[pc];
+  const root=frn?EN2FR[nm[0]]+nm.slice(1):nm;return root+m[3]+(m[4]?'/'+trChord(m[4],n,flat):'')}
+function trGrid(text,n,flat){return String(text||'').split('\n').map(line=>{const t=line.trim();if(/^\[.+\]$/.test(t)||/^[^|]+:$/.test(t))return line;
+  return line.replace(/[^\s|]+/g,tok=>tok==='%'||/^x\d+$/i.test(tok)?tok:tok.split('_').map(x=>trChord(x,n,flat)).join('_'))}).join('\n')}
+function trNotes(text,n,flat){const sh=((n%12)+18)%12-6;
+  return String(text||'').split('\n').map(line=>{const tm=/[A-Ga-g][#b]?\s*\|[-\d]/.exec(line);
+    if(tm){const i=tm.index;return line.slice(0,i)+line.slice(i).replace(/(\|[^\n]*)/,seg=>seg.replace(/\d+/g,v=>{let x=+v+sh;if(x<0)x+=12;return String(x)}))}
+    return line.replace(/(^|[\s(,:–\-\/])([A-G](?:#|b)?(?:maj7|m7|m|7|sus2|sus4|sus|dim|add9|9|5)?)(?=$|[\s),.;:–\-\/])/g,(all,p,ch)=>p+trChord(ch,n,flat))}).join('\n')}
 function pcName(pc){const n=SH[pc];return fr()?FRN[n[0]]+n.slice(1):n}
 function bassName(c){return c.bass!=null?rootTxt(c.bL,c.bA):rootTxt(c.L,c.acc)}
 
@@ -509,7 +521,7 @@ function reglagesHTML(){
     <p><b>iPhone :</b> ouvre le lien dans Safari, touche Partager puis « Sur l’écran d’accueil ». L’icône s’ouvre ensuite en plein écran, comme une appli.</p>
     <p>Envoie ce lien aux membres du groupe. Il contient le code secret : ne le publie pas ailleurs.</p><div class="row"><input id="sharelink" readonly value="${esc(shareLink())}"><button class="btn" data-act="copylink" style="flex:none">Copier</button></div>
     <p class="mut small">Pas de compte à créer. Les notes, la setlist et les réglages sont partagés entre tous ceux qui ont le lien.</p>
-  </div><p class="mut small" style="text-align:center">Version de l’appli : 16 déc. (calendrier des dispos)</p>`;
+  </div><p class="mut small" style="text-align:center">Version de l’appli : 17 déc. (transposition)</p>`;
 }
 function render(){
   const a=document.activeElement;
@@ -679,7 +691,7 @@ function songForm(id){
   modal(`<form id="sf" data-id="${esc(id||'')}"><h2>${id?'Modifier le titre':'Nouveau titre'}</h2>
     <label for="s-t">Titre</label><input id="s-t" name="title" required value="${esc(s.title||'')}" maxlength="100">
     <label for="s-a">Artiste (facultatif)</label><input id="s-a" name="artist" value="${esc(s.artist||'')}" maxlength="100">
-    <div class="row"><div><label for="s-b">Tempo (BPM)</label><input id="s-b" name="bpm" type="number" inputmode="numeric" min="30" max="300" value="${esc(s.bpm||'')}"></div><div><label for="s-k">Tonalité</label><input id="s-k" name="key" value="${esc(s.key||'')}" placeholder="ex. Am" maxlength="20"></div></div>
+    <div class="row"><div><label for="s-b">Tempo (BPM)</label><input id="s-b" name="bpm" type="number" inputmode="numeric" min="30" max="300" value="${esc(s.bpm||'')}"></div><div><label for="s-k">Tonalité</label><input id="s-k" name="key" value="${esc(s.key||'')}" placeholder="ex. Am" maxlength="20"><label class="small" style="display:flex;gap:6px;align-items:center;font-weight:400;margin-top:4px"><input type="checkbox" name="transp" checked style="width:auto;min-height:0"> Transposer accords et tablatures si je change</label></div></div>
     <div class="row"><div><label for="s-du">Durée</label><div class="durf"><input id="s-du" name="dmin" value="${secs(s.dur)?Math.floor(secs(s.dur)/60):''}" placeholder="3" inputmode="numeric" pattern="[0-9]*" maxlength="2" aria-label="Minutes"><span>min</span><input id="s-ds" name="dsec" value="${secs(s.dur)?String(secs(s.dur)%60).padStart(2,'0'):''}" placeholder="45" inputmode="numeric" pattern="[0-9]*" maxlength="2" aria-label="Secondes"><span>s</span></div></div><div><label for="s-tu">Accordage</label><select id="s-tu" name="tuning">${TUNINGS.map(t=>`<option value="${esc(t)}"${(s.tuning||'')===t?' selected':''}>${t||'—'}</option>`).join('')}</select></div><div><label for="s-ca">Capo</label><input id="s-ca" name="capo" type="number" min="0" max="12" inputmode="numeric" value="${esc(s.capo||'')}"></div></div>
     <label for="s-g">Grille d’accords</label><textarea id="s-g" name="grid" placeholder="[Couplet]&#10;Am F C G x2&#10;[Refrain]&#10;F G C Am">${esc(s.grid||'')}</textarea>
     <details><summary>Comment écrire la grille ?</summary><p class="small">Une mesure = un accord, séparés par des espaces ou des barres « | ».<br>[Couplet] ou Couplet: = titre de partie.<br>Deux accords dans une mesure : Am_G. Mesure répétée : %. Répétition de la ligne : x2.<br>Notation anglaise (Am, F#m, Bb7, C/G) ou française (Lam, Fa#m, Sib7, Do/Sol).</p></details>
@@ -816,6 +828,9 @@ document.addEventListener('submit',e=>{
   if(e.target.id!=='sf')return;e.preventDefault();
   const f=new FormData(e.target),id=e.target.dataset.id||uid(),old=S.songs[id]||{};
   const d={...old};for(const k of['title','artist','key','grid','guitarNotes','bassNotes','drums','notes','tuning','lyrics','links'])d[k]=String(f.get(k)||'').trim();{const mi=parseInt(f.get('dmin'),10)||0,se=Math.min(59,parseInt(f.get('dsec'),10)||0);d.dur=mi||se?mi+':'+String(se).padStart(2,'0'):''}
+  {const ok=parse(old.key||''),nk=parse(d.key||'');if(f.get('transp')&&ok&&nk&&id===e.target.dataset.id&&old.key!==d.key){const n=((nk.pc-ok.pc)%12+12)%12;if(n){const fl=flatKey(d.key);
+    if(d.grid===String(old.grid||'').trim())d.grid=trGrid(d.grid,n,fl);if(d.guitarNotes===String(old.guitarNotes||'').trim())d.guitarNotes=trNotes(d.guitarNotes,n,fl);if(d.bassNotes===String(old.bassNotes||'').trim())d.bassNotes=trNotes(d.bassNotes,n,fl);
+    setTimeout(()=>{note('Transposé de '+(n>6?n-12:'+'+n)+' demi-ton'+(Math.abs(n>6?n-12:n)>1?'s':'')+' : accords et tablatures mis à jour.');setTimeout(()=>note(''),4000)},50)}}}
   const b=parseInt(f.get('bpm'),10);d.bpm=b>0?b:null;const cp=parseInt(f.get('capo'),10);d.capo=cp>0?cp:null;
   if(!d.title)return;
   if(old.order==null)d.order=Math.max(0,...songs().map(s=>s.order||0))+1;
