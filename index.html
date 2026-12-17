@@ -521,7 +521,7 @@ function reglagesHTML(){
     <p><b>iPhone :</b> ouvre le lien dans Safari, touche Partager puis « Sur l’écran d’accueil ». L’icône s’ouvre ensuite en plein écran, comme une appli.</p>
     <p>Envoie ce lien aux membres du groupe. Il contient le code secret : ne le publie pas ailleurs.</p><div class="row"><input id="sharelink" readonly value="${esc(shareLink())}"><button class="btn" data-act="copylink" style="flex:none">Copier</button></div>
     <p class="mut small">Pas de compte à créer. Les notes, la setlist et les réglages sont partagés entre tous ceux qui ont le lien.</p>
-  </div><p class="mut small" style="text-align:center">Version de l’appli : 17 déc. (transposition)</p>`;
+  </div><p class="mut small" style="text-align:center">Version de l’appli : 17 déc. (transposition)<br><button class="btn ghost" data-act="forceupd" style="margin-top:8px">Forcer la mise à jour</button></p>`;
 }
 function render(){
   const a=document.activeElement;
@@ -795,6 +795,7 @@ document.addEventListener('click',e=>{
     case 'yes':{const f=onYes;onYes=null;closeModal();if(f)f();break}
     case 'close':closeSheet();break;
     case 'pastelyr':pasteLyrics();break;
+    case 'forceupd':(async()=>{try{if(window.caches){for(const k of await caches.keys())await caches.delete(k)}if(navigator.serviceWorker){for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister()}}catch(e){}location.reload()})();break;
     case 'edit':songForm(openId);if(d.focus){const x=document.getElementById(d.focus);if(x){x.scrollIntoView({block:'center'});x.focus()}}break;
     case 'metro':if(s)toggleMetro(s.bpm);break;
     case 'up':move(openId,-1);break;
