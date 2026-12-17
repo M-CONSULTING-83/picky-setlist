@@ -1,6 +1,9 @@
 package pro.pickyz.app;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.pm.PackageManager;
+import android.webkit.PermissionRequest;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
@@ -19,6 +22,8 @@ public class MainActivity extends Activity {
     static final int PICK = 42;
     WebView web;
     ValueCallback<Uri[]> pending;
+    PermissionRequest pendingPerm;
+    static final int MIC = 7;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -45,6 +50,20 @@ public class MainActivity extends Activity {
                 catch (Exception e) { pending = null; return false; }
                 return true;
             }
+            @Override public void onPermissionRequest(final PermissionRequest r) {
+                runOnUiThread(() -> {
+                    boolean mic = false;
+                    for (String res : r.getResources()) if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) mic = true;
+                    if (!mic || !HOST.equals(r.getOrigin().getHost())) { r.deny(); return; }
+                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                        r.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                    } else {
+                        if (pendingPerm != null) pendingPerm.deny();
+                        pendingPerm = r;
+                        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MIC);
+                    }
+                });
+            }
         });
         setContentView(web);
         if (saved != null) web.restoreState(saved); else web.loadUrl(URL);
@@ -55,6 +74,15 @@ public class MainActivity extends Activity {
             pending.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
             pending = null;
         } else super.onActivityResult(req, res, data);
+    }
+
+    @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        if (req == MIC && pendingPerm != null) {
+            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED)
+                pendingPerm.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            else pendingPerm.deny();
+            pendingPerm = null;
+        } else super.onRequestPermissionsResult(req, perms, res);
     }
 
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
