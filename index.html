@@ -478,7 +478,7 @@ function setlistHTML(){
   const mine=S.members[me];const tot=L.reduce((a,s)=>a+secs(s.dur),0);
   return tools+(tot?`<p class="mut small" style="margin:-4px 0 10px">${L.length} titres · durée totale ${fdur(tot)}${L.some(s=>!secs(s.dur))?' (sans les titres sans durée)':''}</p>`:'')+L.map(s=>`<article class="song" data-open="${esc(s.id)}">
     <button class="num" data-pos="${esc(s.id)}" aria-label="Changer la place de ${esc(s.title)}" title="Changer la place">${pos[s.id]}</button>
-    <div><h3>${esc(s.title||'Sans titre')}</h3><p>${esc(s.artist||'')}${s.artist?' · ':''}<span class="bpm">${s.bpm?esc(s.bpm)+' BPM':'tempo ?'}</span>${s.key?' · '+esc(s.key):''}</p>${whoHTML(s.id)}</div>
+    <div><h3>${esc(s.title||'Sans titre')}</h3><p>${esc(s.artist||'')}${s.artist?' · ':''}<span class="bpm">${s.bpm?esc(s.bpm)+' BPM':'tempo ?'}</span>${s.key?' · '+esc(s.key):''}${secs(s.dur)?' · ⏱ '+esc(s.dur):''}</p>${whoHTML(s.id)}</div>
     <div class="rate">${mine?starsHTML(s.id,me,rating(s.id,me)):'<button class="pick" data-act="me">Choisis ton nom pour noter</button>'}<div class="avg">Moyenne <b>${f1(avg(s.id))}</b></div></div>
   </article>`).join('');
 }
@@ -521,7 +521,7 @@ function reglagesHTML(){
     <p><b>iPhone :</b> ouvre le lien dans Safari, touche Partager puis « Sur l’écran d’accueil ». L’icône s’ouvre ensuite en plein écran, comme une appli.</p>
     <p>Envoie ce lien aux membres du groupe. Il contient le code secret : ne le publie pas ailleurs.</p><div class="row"><input id="sharelink" readonly value="${esc(shareLink())}"><button class="btn" data-act="copylink" style="flex:none">Copier</button></div>
     <p class="mut small">Pas de compte à créer. Les notes, la setlist et les réglages sont partagés entre tous ceux qui ont le lien.</p>
-  </div><p class="mut small" style="text-align:center">Version de l’appli : 17 déc. (transposition)<br><button class="btn ghost" data-act="forceupd" style="margin-top:8px">Forcer la mise à jour</button></p>`;
+  </div><p class="mut small" style="text-align:center">Version de l’appli : 17 déc. (durée dans la setlist)<br><button class="btn ghost" data-act="forceupd" style="margin-top:8px">Forcer la mise à jour</button></p>`;
 }
 function render(){
   const a=document.activeElement;
