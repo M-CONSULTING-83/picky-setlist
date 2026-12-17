@@ -443,8 +443,11 @@ const short=n=>{n=String(n||'?').trim();const d=/(\d+)$/.exec(n);if(d&&n.length>
 const PRESETS=[['Rouge scène','#b3122e','#ffc233'],['Bleu électrique','#1d4ed8','#ffd23f'],['Vert jungle','#0f7a4a','#ffcf3a'],['Violet','#6b2bd9','#ff9f43'],['Orange','#e2560b','#ffe066'],['Noir & rouge','#1b1a1f','#ff4d5e'],['Rose','#c2255c','#ffe066'],['Turquoise','#0e7c86','#ffb703']];
 function lum(h){const m=/^#?([0-9a-f]{6})$/i.exec(h||'');if(!m)return 0;const n=parseInt(m[1],16);return[(n>>16)&255,(n>>8)&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0)}
 const okHex=h=>/^#[0-9a-f]{6}$/i.test(h||'');
+function myCols(){let c=null;try{c=JSON.parse(ls('picky.colors.'+band)||'null')}catch(e){}return c&&okHex(c.p)&&okHex(c.a)?c:null}
+function cols(){const c=myCols();return c?[c.p,c.a]:[okHex(S.band.primary)?S.band.primary:'#b3122e',okHex(S.band.accent)?S.band.accent:'#ffc233']}
+function setMyCols(p,a){ls('picky.colors.'+band,JSON.stringify({p,a}));applyTheme();render()}
 function applyTheme(){
-  const p=okHex(S.band.primary)?S.band.primary:'#b3122e',a=okHex(S.band.accent)?S.band.accent:'#ffc233';
+  const [p,a]=cols();
   const r=document.documentElement.style;r.setProperty('--p',p);r.setProperty('--a',a);r.setProperty('--on',lum(p)>.4?'#15110f':'#fff');
   const nm=S.band.name||'Notre groupe';
   $('#bname').textContent=nm;
@@ -498,16 +501,16 @@ function groupeHTML(){
   <div class="card"><h2>Tableau complet</h2>${L.length?table:'<p class="mut">Pas encore de titres.</p>'}</div>`;
 }
 function reglagesHTML(){
-  const b=S.band,M=members(),p=okHex(b.primary)?b.primary:'#b3122e',a=okHex(b.accent)?b.accent:'#ffc233';
+  const b=S.band,M=members(),[p,a]=cols();
   return `<div class="card"><h2>Notre groupe</h2>
     <label for="f-name">Nom du groupe</label><input id="f-name" data-band="name" value="${esc(b.name||'')}" placeholder="Nom du groupe" maxlength="60">
     <label for="f-tag">Sous-titre (facultatif)</label><input id="f-tag" data-band="tagline" value="${esc(b.tagline||'')}" placeholder="ex. Tournée 2027" maxlength="60">
     <label>Logo (facultatif)</label><div class="row"><input id="f-logo" type="file" accept="image/*">${S.logo?'<button class="btn ghost" data-act="nologo" style="flex:none">Retirer le logo</button>':''}</div>
     <label for="f-not">Nom des notes</label><select id="f-not" data-band="notation"><option value="en"${b.notation!=='fr'?' selected':''}>Anglais : A B C D E F G</option><option value="fr"${b.notation==='fr'?' selected':''}>Français : La Si Do Ré Mi Fa Sol</option></select>
   </div>
-  <div class="card"><h2>Nos couleurs</h2>
+  <div class="card"><h2>Mes couleurs</h2><p class="mut small" style="margin-top:0">Choix personnel : il ne change que l’affichage sur ce téléphone. Les autres membres gardent leurs propres couleurs.</p>
     <div class="sw">${PRESETS.map(([n,x,y])=>`<button data-preset="${x}|${y}" title="${n}" aria-label="${n}" class="${x===p&&y===a?'on':''}"><span style="background:${x}"></span><span style="background:${y}"></span></button>`).join('')}</div>
-    <div class="row" style="margin-top:8px"><div><label for="f-p">Couleur principale</label><input id="f-p" type="color" data-band="primary" value="${p}"></div><div><label for="f-a">Couleur des étoiles</label><input id="f-a" type="color" data-band="accent" value="${a}"></div></div>
+    <div class="row" style="margin-top:8px"><div><label for="f-p">Couleur principale</label><input id="f-p" type="color" data-col="p" value="${p}"></div><div><label for="f-a">Couleur des étoiles</label><input id="f-a" type="color" data-col="a" value="${a}"></div></div>${myCols()?'<button class="btn ghost" data-act="colreset" style="margin-top:8px">Revenir aux couleurs par défaut</button>':''}
   </div>
   <div class="card"><h2>Les membres</h2>
     ${M.map(m=>`<div class="mrow"><input aria-label="Prénom" data-mem="${esc(m.id)}" data-f="name" value="${esc(m.name||'')}" placeholder="Prénom"><input aria-label="Instrument" data-mem="${esc(m.id)}" data-f="instrument" value="${esc(m.instrument||'')}" placeholder="Instrument"><button class="x" data-delmem="${esc(m.id)}" aria-label="Retirer ${esc(m.name)}">×</button></div>`).join('')}
@@ -521,7 +524,7 @@ function reglagesHTML(){
     <p><b>iPhone :</b> ouvre le lien dans Safari, touche Partager puis « Sur l’écran d’accueil ». L’icône s’ouvre ensuite en plein écran, comme une appli.</p>
     <p>Envoie ce lien aux membres du groupe. Il contient le code secret : ne le publie pas ailleurs.</p><div class="row"><input id="sharelink" readonly value="${esc(shareLink())}"><button class="btn" data-act="copylink" style="flex:none">Copier</button></div>
     <p class="mut small">Pas de compte à créer. Les notes, la setlist et les réglages sont partagés entre tous ceux qui ont le lien.</p>
-  </div><p class="mut small" style="text-align:center">Version de l’appli : 17 déc. (durée dans la setlist)<br><button class="btn ghost" data-act="forceupd" style="margin-top:8px">Forcer la mise à jour</button></p>`;
+  </div><p class="mut small" style="text-align:center">Version de l’appli : 17 déc. (couleurs perso)<br><button class="btn ghost" data-act="forceupd" style="margin-top:8px">Forcer la mise à jour</button></p>`;
 }
 function render(){
   const a=document.activeElement;
@@ -769,7 +772,7 @@ document.addEventListener('click',e=>{
   if(d.stagev){const ev=S.events[d.stagev];if(ev)openStage(evSongs({...ev}),0);return}
   if(d.delev){const id=d.delev;ask('Supprimer cette date de l’agenda ?',()=>{delete S.events[id];del('events/'+id);for(const k of Object.keys(S.avail))if(k.startsWith(id+'__')){delete S.avail[k];del('avail/'+k)}render()});return}
   if(d.setme){me=d.setme;ls('picky.me.'+band,me);closeModal();render();return}
-  if(d.preset){const [p,a]=d.preset.split('|');const nb={...S.band,primary:p,accent:a};S.band=nb;put('config/band',nb);render();return}
+  if(d.preset){const [p,a]=d.preset.split('|');setMyCols(p,a);return}
   if(d.delmem){const m=S.members[d.delmem];ask(`Retirer ${m?m.name:'ce membre'} du groupe ? Ses notes seront effacées.`,()=>{const id=d.delmem;delete S.members[id];del('members/'+id);for(const k of Object.keys(S.ratings))if(k.endsWith('__'+id)){delete S.ratings[k];del('ratings/'+k)}if(me===id){me='';ls('picky.me.'+band,null)}render()},'Retirer');return}
   if(d.open&&!t.matches('button')){openSheet(d.open);return}
   const s=openId&&S.songs[openId];
@@ -795,6 +798,7 @@ document.addEventListener('click',e=>{
     case 'yes':{const f=onYes;onYes=null;closeModal();if(f)f();break}
     case 'close':closeSheet();break;
     case 'pastelyr':pasteLyrics();break;
+    case 'colreset':ls('picky.colors.'+band,null);applyTheme();render();break;
     case 'forceupd':(async()=>{try{if(window.caches){for(const k of await caches.keys())await caches.delete(k)}if(navigator.serviceWorker){for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister()}}catch(e){}location.reload()})();break;
     case 'edit':songForm(openId);if(d.focus){const x=document.getElementById(d.focus);if(x){x.scrollIntoView({block:'center'});x.focus()}}break;
     case 'metro':if(s)toggleMetro(s.bpm);break;
@@ -844,6 +848,7 @@ document.addEventListener('change',e=>{
   if(t.id==='sort'){sortBy=t.value;ls('picky.sort',sortBy);render();return}
   if(t.id==='f-me'){me=t.value;ls('picky.me.'+band,me||null);applyTheme();return}
   if(t.id==='f-logo'){readLogo(t.files[0]);return}
+  if(d.col){const [p,a]=cols();if(okHex(t.value))setMyCols(d.col==='p'?t.value:p,d.col==='a'?t.value:a);return}
   if(d.band){saveBand(d.band,t.value.trim());if(d.band==='notation')render();return}
   if(d.mem){const m={...S.members[d.mem],[d.f]:t.value.trim()};S.members[d.mem]=m;put('members/'+d.mem,m);applyTheme()}
 });
